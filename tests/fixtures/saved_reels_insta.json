@@ -1,0 +1,128 @@
+[
+  {
+    "timestamp": 1787335134,
+    "media": [],
+    "label_values": [
+      {
+        "label": "Name",
+        "value": "reading list"
+      },
+      {
+        "label": "Type",
+        "value": "Default"
+      },
+      {
+        "label": "Privacy",
+        "value": "Private"
+      },
+      {
+        "label": "Update time",
+        "timestamp_value": 1787335134
+      },
+      {
+        "dict": [
+          {
+            "dict": [
+              {
+                "label": "URL",
+                "value": "https://www.instagram.com/reel/DZ2k0HNh5YV/",
+                "href": "https://www.instagram.com/reel/DZ2k0HNh5YV/"
+              },
+              {
+                "label": "Caption",
+                "value": "BTS recommended this book so I checked it out."
+              },
+              {
+                "label": "Title",
+                "value": ""
+              },
+              {
+                "dict": [
+                  {
+                    "dict": [
+                      {
+                        "label": "Name",
+                        "value": "books"
+                      }
+                    ],
+                    "title": ""
+                  }
+                ],
+                "title": "Hashtags"
+              },
+              {
+                "dict": [
+                  {
+                    "dict": [
+                      {
+                        "label": "URL",
+                        "value": ""
+                      },
+                      {
+                        "label": "Name",
+                        "value": "h."
+                      },
+                      {
+                        "label": "Username",
+                        "value": "booksreadby.h"
+                      }
+                    ],
+                    "title": ""
+                  }
+                ],
+                "title": "Owner"
+              }
+            ],
+            "title": ""
+          },
+          {
+            "dict": [
+              {
+                "label": "URL",
+                "value": "https://www.instagram.com/reel/DbloGlvpxXz/",
+                "href": "https://www.instagram.com/reel/DbloGlvpxXz/"
+              },
+              {
+                "label": "Caption",
+                "value": "Japanese literature for existential readers"
+              },
+              {
+                "label": "Title",
+                "value": ""
+              },
+              {
+                "dict": [],
+                "title": "Hashtags"
+              },
+              {
+                "dict": [
+                  {
+                    "dict": [
+                      {
+                        "label": "URL",
+                        "value": ""
+                      },
+                      {
+                        "label": "Name",
+                        "value": "Han Among Pages"
+                      },
+                      {
+                        "label": "Username",
+                        "value": "hanamongpages"
+                      }
+                    ],
+                    "title": ""
+                  }
+                ],
+                "title": "Owner"
+              }
+            ],
+            "title": ""
+          }
+        ],
+        "title": "Media"
+      }
+    ],
+    "fbid": "1089461147370720"
+  }
+]
