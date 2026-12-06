@@ -1,6 +1,7 @@
 """Durable, single-inventory classification queue with leased claims."""
 from contextlib import closing
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import time
 import uuid
 from src.domain.ReelIdentity import canonical_reel_url
@@ -62,7 +63,7 @@ class SQLiteClassificationQueue:
                 (SELECT 1 FROM classification_queue q WHERE q.reel_url=reels.url)
                 ORDER BY url
             """)
-            selected = sample_reels([decode_reel(row[0]) for row in rows], limit, rng)
+            selected = sample_reels([decode_reel(row[0]) for row in rows], limit, rng, datetime.fromtimestamp(self.clock(), timezone.utc))
             for reel in selected:
                 self._enqueue(db, reel.url, 10)
             return [reel.url for reel in selected]

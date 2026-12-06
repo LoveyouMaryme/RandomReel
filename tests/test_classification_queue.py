@@ -54,3 +54,21 @@ def test_retry_and_stale_claim(tmp_path):
     assert q.stats()["failed"] == 1
     assert q.retry(third.url)
     assert q.claim().attempts == 1
+
+
+def test_recency_split_and_expansion():
+    from datetime import datetime, timedelta, timezone
+    from src.application.ClassificationSampling import sample_reels
+    now = datetime(2026, 12, 6, tzinfo=timezone.utc)
+    def reel(i, age):
+        return Reel("", "", "Learn how to bake bread", f"https://www.instagram.com/reel/T{i}/",
+                    created_at=now-timedelta(days=age) if age is not None else None)
+    recent = [reel(i, i) for i in range(25)]
+    old = [reel(i+25, i+60) for i in range(25)]
+    result = sample_reels(recent+old, 20, random.Random(7), now)
+    assert len(result) == 20
+    assert sum(r in recent for r in result) == 16
+    result = sample_reels(recent[:2]+old, 10, random.Random(7), now)
+    assert len(result) == 10
+    assert set(recent[:2]+old[:6]).issubset(result)
+    assert len(sample_reels([reel(99, None)], 20, random.Random(7), now)) == 1
