@@ -1,12 +1,11 @@
 import json
-import re
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
 from zipfile import ZipFile
 
 from src.domain.Reel import Reel
+from src.domain.ReelIdentity import canonical_reel_url
 
 
 def clean(value):
@@ -29,11 +28,9 @@ def group(nodes, title):
 
 def parse_reel(nodes, timestamp=None, collection=None):
     f = fields(nodes)
-    u = urlsplit(f.get("URL", ""))
-    if u.scheme not in ("https", "http") or u.hostname not in ("instagram.com", "www.instagram.com"):
-        return None
-    match = re.fullmatch(r"/reels?/([A-Za-z0-9_-]+)/?", u.path)
-    if not match:
+    try:
+        url = canonical_reel_url(f.get("URL", ""))
+    except ValueError:
         return None
     owner = group(nodes, "Owner")
     tags = tuple(dict.fromkeys(t for n in group(nodes, "Hashtags")
@@ -41,7 +38,7 @@ def parse_reel(nodes, timestamp=None, collection=None):
     creator = fields(owner[0].get("dict", [])) if owner else {}
     return Reel(creator.get("Username") or creator.get("Name", ""),
                 f.get("Title", ""), f.get("Caption", ""),
-                "https://www.instagram.com/reel/" + match[1] + "/",
+                url,
                 datetime.fromtimestamp(timestamp, timezone.utc) if timestamp is not None else None,
                 hashtags=tags, collections=(collection,) if collection else ())
 

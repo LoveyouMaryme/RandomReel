@@ -1,11 +1,12 @@
 import json
 import sqlite3
 from contextlib import closing
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime
 from pathlib import Path
 
 from src.domain.Reel import Reel
+from src.domain.ReelIdentity import canonical_reel_url
 from src.domain.Classification import Classification
 
 
@@ -60,6 +61,7 @@ class SQLiteInventory:
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             for reel in reels:
+                reel = replace(reel, url=canonical_reel_url(reel.url))
                 row = db.execute("SELECT metadata FROM reels WHERE url=?", (reel.url,)).fetchone()
                 if row:
                     old = decode_reel(row[0])
@@ -82,6 +84,7 @@ class SQLiteInventory:
             return [decode_reel(row[0]) for row in db.execute("SELECT metadata FROM reels ORDER BY url")]
 
     def record_prediction(self, url, label: Classification, model):
+        url = canonical_reel_url(url)
         if not model.strip():
             raise ValueError("Model identifier is required")
         with closing(self.connect()) as db, db:

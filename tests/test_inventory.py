@@ -43,3 +43,23 @@ def test_invalid_classification():
         Classification(Actionability.ACTIONABLE)
     with pytest.raises(ValueError):
         Classification(Actionability.UNCERTAIN, confidence=1.1)
+
+def test_cross_source_identity(tmp_path):
+    db = SQLiteInventory(tmp_path / "inventory.db")
+    assert db.upsert([Reel("", "", "", "https://instagram.com/reels/AbC123?igsh=xyz")]) == 1
+    assert db.upsert([Reel("maker", "", "Make a hat", "https://www.instagram.com/reel/AbC123/", collections=("Try",))]) == 0
+    assert db.upsert([Reel("", "", "", "https://www.instagram.com/reel/AbC123/#share")]) == 0
+    saved = db.list_reels()
+    assert len(saved) == 1
+    assert saved[0].description == "Make a hat"
+    assert saved[0].collections == ("Try",)
+    assert saved[0].url == "https://www.instagram.com/reel/AbC123/"
+    assert db.upsert([Reel("", "", "", "https://instagram.com/reel/abc123/")]) == 1
+
+
+@pytest.mark.parametrize("url", ["https://evil.example/reel/AbC123/", "https://instagram.com/p/AbC123/", "https://instagram.com/share/reel/xyz", "https://instagram.com@evil.example/reel/AbC123/"])
+def test_invalid_reel_identity(tmp_path, url):
+    db = SQLiteInventory(tmp_path / "inventory.db")
+    with pytest.raises(ValueError):
+        db.upsert([Reel("", "", "", url)])
+    assert db.list_reels() == []
