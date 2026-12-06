@@ -1,9 +1,5 @@
-from dataclasses import dataclass
+from typing import Protocol
+from src.domain.Reel import Reel
 
-
-@dataclass
-class ReelSource:
-    pass
-
-    def get_saved_reels():
-        pass
+class ReelSource(Protocol):
+    def get_saved_reels(self, collections: set[str]) -> list[Reel]: ...
