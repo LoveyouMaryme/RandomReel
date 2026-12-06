@@ -8,3 +8,8 @@ __pycache__/
 data/
 *.zip
 inventory*.json
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
