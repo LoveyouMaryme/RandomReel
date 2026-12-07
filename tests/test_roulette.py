@@ -30,3 +30,25 @@ def test_persistent_refusals_and_slots(tmp_path):
     assert len(r.active())==3
     with pytest.raises(ValueError):
         r.draw()
+
+
+def test_removal_and_refusal_history(tmp_path):
+    inv=SQLiteInventory(tmp_path/"game.db")
+    store=SQLiteMissionClassifications(inv)
+    urls=[f"https://www.instagram.com/reel/Remove{i}/" for i in range(6)]
+    for url in urls:
+        inv.upsert([Reel("","","",url)])
+        store.predict(url,"fake",MissionClassification(MissionIdentity(ContentKind.ACTIONABLE,objective="Practice"),MissionRequirements(safety=SafetyStatus.CLEAR)))
+    r=Roulette(inv,random.Random(1))
+    r.remove_from_inventory(urls[0])
+    offer=r.draw()
+    assert offer["url"]!=urls[0]
+    assert offer["refusals_remaining"]==3
+    r.refuse(remove=True)
+    second=r.draw()
+    assert second["url"] not in (urls[0],offer["url"])
+    assert second["refusals_remaining"]==2
+    r.refuse()
+    with inv.connect() as db:
+        assert db.execute("SELECT refusals,removed FROM roulette_preferences WHERE reel_url=?",(offer["url"],)).fetchone()==(1,1)
+        assert db.execute("SELECT refusals,removed FROM roulette_preferences WHERE reel_url=?",(second["url"],)).fetchone()==(1,0)

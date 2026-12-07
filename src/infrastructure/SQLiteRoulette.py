@@ -16,6 +16,11 @@ class Roulette:
                 offered INTEGER REFERENCES mission_predictions(id), excluded TEXT NOT NULL
             );
             INSERT OR IGNORE INTO roulette_session VALUES(1,0,NULL,'[]');
+            CREATE TABLE IF NOT EXISTS roulette_preferences (
+                reel_url TEXT PRIMARY KEY REFERENCES reels(url),
+                refusals INTEGER NOT NULL DEFAULT 0,
+                removed INTEGER NOT NULL DEFAULT 0
+            );
             CREATE TABLE IF NOT EXISTS active_quests (
                 id INTEGER PRIMARY KEY, prediction_id INTEGER NOT NULL REFERENCES mission_predictions(id),
                 reel_url TEXT NOT NULL UNIQUE, assigned_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -25,6 +30,7 @@ class Roulette:
     def _eligible(self, db, excluded):
         rows=db.execute("""SELECT p.id,p.reel_url,p.prediction FROM mission_predictions p
             WHERE p.id=(SELECT MAX(q.id) FROM mission_predictions q WHERE q.reel_url=p.reel_url)
+            AND NOT EXISTS(SELECT 1 FROM roulette_preferences pref WHERE pref.reel_url=p.reel_url AND pref.removed=1)
             AND NOT EXISTS(SELECT 1 FROM active_quests a WHERE a.reel_url=p.reel_url)""")
         result=[]
         for pid,url,raw in rows:
@@ -54,21 +60,37 @@ class Roulette:
             if not eligible:
                 return None
             current=next((x for x in eligible if x[0]==offered),None)
-            pid,url,data=current or self.rng.choice(eligible)
+            counts=dict(db.execute("SELECT reel_url,refusals FROM roulette_preferences"))
+            weights=[max(0.000001,0.7**counts.get(x[1],0)) for x in eligible]
+            pid,url,data=current or self.rng.choices(eligible,weights=weights,k=1)[0]
             if refusals>=3:
                 return self._assign(db,pid,url,data)
             db.execute("UPDATE roulette_session SET offered=? WHERE id=1",(pid,))
             return {"prediction_id":pid,"url":url,"mission":data,"assigned":False,"refusals_remaining":3-refusals}
 
-    def refuse(self):
+    def refuse(self, *, remove=False):
         with closing(self.inventory.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             refusals,offered,raw=db.execute("SELECT refusals,offered,excluded FROM roulette_session WHERE id=1").fetchone()
             if offered is None or refusals>=3:
                 raise ValueError("No refusable offer")
             url=db.execute("SELECT reel_url FROM mission_predictions WHERE id=?",(offered,)).fetchone()[0]
+            db.execute("""INSERT INTO roulette_preferences(reel_url,refusals,removed) VALUES (?,1,?)
+                ON CONFLICT(reel_url) DO UPDATE SET refusals=refusals+1,removed=MAX(removed,excluded.removed)""",(url,int(remove)))
             excluded=json.loads(raw)+[url]
             db.execute("UPDATE roulette_session SET refusals=?,offered=NULL,excluded=? WHERE id=1",(refusals+1,json.dumps(excluded)))
+
+    def remove_from_inventory(self,url):
+        from src.domain.ReelIdentity import canonical_reel_url
+        url=canonical_reel_url(url)
+        with closing(self.inventory.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT 1 FROM active_quests WHERE reel_url=?",(url,)).fetchone():
+                raise ValueError("Cannot remove an active quest")
+            if db.execute("SELECT 1 FROM roulette_session s JOIN mission_predictions p ON p.id=s.offered WHERE p.reel_url=?",(url,)).fetchone():
+                raise ValueError("Use roulette refusal to remove the current offer")
+            db.execute("""INSERT INTO roulette_preferences(reel_url,removed) VALUES (?,1)
+                ON CONFLICT(reel_url) DO UPDATE SET removed=1""",(url,))
 
     def accept(self):
         with closing(self.inventory.connect()) as db, db:
