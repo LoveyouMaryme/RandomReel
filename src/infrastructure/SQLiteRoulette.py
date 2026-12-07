@@ -16,6 +16,11 @@ class Roulette:
                 offered INTEGER REFERENCES mission_predictions(id), excluded TEXT NOT NULL
             );
             INSERT OR IGNORE INTO roulette_session VALUES(1,0,NULL,'[]');
+            CREATE TABLE IF NOT EXISTS refusal_wallet (
+                id INTEGER PRIMARY KEY CHECK(id=1), balance INTEGER NOT NULL DEFAULT 3,
+                capacity INTEGER NOT NULL DEFAULT 3, completion_progress INTEGER NOT NULL DEFAULT 0
+            );
+            INSERT OR IGNORE INTO refusal_wallet VALUES(1,3,3,0);
             CREATE TABLE IF NOT EXISTS roulette_preferences (
                 reel_url TEXT PRIMARY KEY REFERENCES reels(url),
                 refusals INTEGER NOT NULL DEFAULT 0,
@@ -63,20 +68,23 @@ class Roulette:
             counts=dict(db.execute("SELECT reel_url,refusals FROM roulette_preferences"))
             weights=[max(0.000001,0.7**counts.get(x[1],0)) for x in eligible]
             pid,url,data=current or self.rng.choices(eligible,weights=weights,k=1)[0]
-            if refusals>=3:
+            balance=db.execute('SELECT balance FROM refusal_wallet WHERE id=1').fetchone()[0]
+            if balance==0:
                 return self._assign(db,pid,url,data)
             db.execute("UPDATE roulette_session SET offered=? WHERE id=1",(pid,))
-            return {"prediction_id":pid,"url":url,"mission":data,"assigned":False,"refusals_remaining":3-refusals}
+            return {"prediction_id":pid,"url":url,"mission":data,"assigned":False,"refusals_remaining":balance}
 
     def refuse(self, *, remove=False):
         with closing(self.inventory.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             refusals,offered,raw=db.execute("SELECT refusals,offered,excluded FROM roulette_session WHERE id=1").fetchone()
-            if offered is None or refusals>=3:
+            balance=db.execute('SELECT balance FROM refusal_wallet WHERE id=1').fetchone()[0]
+            if offered is None or balance==0:
                 raise ValueError("No refusable offer")
             url=db.execute("SELECT reel_url FROM mission_predictions WHERE id=?",(offered,)).fetchone()[0]
             db.execute("""INSERT INTO roulette_preferences(reel_url,refusals,removed) VALUES (?,1,?)
                 ON CONFLICT(reel_url) DO UPDATE SET refusals=refusals+1,removed=MAX(removed,excluded.removed)""",(url,int(remove)))
+            db.execute('UPDATE refusal_wallet SET balance=balance-1 WHERE id=1')
             excluded=json.loads(raw)+[url]
             db.execute("UPDATE roulette_session SET refusals=?,offered=NULL,excluded=? WHERE id=1",(refusals+1,json.dumps(excluded)))
 
@@ -104,3 +112,8 @@ class Roulette:
     def active(self):
         with closing(self.inventory.connect()) as db:
             return [{"id":i,"prediction_id":p,"url":u} for i,p,u in db.execute("SELECT id,prediction_id,reel_url FROM active_quests ORDER BY id")]
+
+    def refusal_balance(self):
+        with closing(self.inventory.connect()) as db:
+            balance,capacity,progress=db.execute("SELECT balance,capacity,completion_progress FROM refusal_wallet WHERE id=1").fetchone()
+            return {"balance":balance,"capacity":capacity,"completion_progress":progress}
