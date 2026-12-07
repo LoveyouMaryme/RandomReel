@@ -51,9 +51,12 @@ class Roulette:
     def _assign(self,db,pid,url,data):
         if db.execute("SELECT COUNT(*) FROM active_quests").fetchone()[0]>=3:
             raise ValueError("All quest slots occupied")
-        db.execute("INSERT INTO active_quests(prediction_id,reel_url) VALUES (?,?)",(pid,url))
+        db.execute("CREATE TABLE IF NOT EXISTS quest_id_sequence (id INTEGER PRIMARY KEY AUTOINCREMENT)")
+        db.execute("INSERT INTO quest_id_sequence DEFAULT VALUES")
+        quest_id=db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("INSERT INTO active_quests(id,prediction_id,reel_url) VALUES (?,?,?)",(quest_id,pid,url))
         db.execute("UPDATE roulette_session SET refusals=0,offered=NULL,excluded='[]' WHERE id=1")
-        return {"prediction_id":pid,"url":url,"mission":data,"assigned":True}
+        return {"quest_id":quest_id,"prediction_id":pid,"url":url,"mission":data,"assigned":True}
 
     def draw(self):
         with closing(self.inventory.connect()) as db, db:
