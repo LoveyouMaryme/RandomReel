@@ -15,6 +15,7 @@ class ClassificationWorker:
         SQLiteMissionClassifications(self.inventory)
         self.input_rate, self.output_rate = input_rate, output_rate
         with closing(self.inventory.connect()) as db, db:
+            db.execute("""CREATE TABLE IF NOT EXISTS classification_raw_responses (id INTEGER PRIMARY KEY, reel_url TEXT NOT NULL REFERENCES reels(url), model TEXT NOT NULL, response TEXT NOT NULL, validation_error TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
             db.execute("""CREATE TABLE IF NOT EXISTS classification_usage (
                 id INTEGER PRIMARY KEY, reel_url TEXT NOT NULL REFERENCES reels(url),
                 model TEXT NOT NULL, input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL,
@@ -25,6 +26,7 @@ class ClassificationWorker:
         claim = self.queue.claim()
         if claim is None:
             return None
+        raw_id = None
         try:
             with closing(self.inventory.connect()) as db:
                 raw = db.execute("SELECT metadata FROM reels WHERE url=?", (claim.url,)).fetchone()[0]
@@ -40,6 +42,7 @@ class ClassificationWorker:
             with closing(self.inventory.connect()) as db, db:
                 db.execute("INSERT INTO classification_usage(reel_url,model,input_tokens,output_tokens,estimated_usd) VALUES (?,?,?,?,?)",
                            (claim.url,result.model,result.input_tokens,result.output_tokens,cost))
+                raw_id = db.execute("INSERT INTO classification_raw_responses(reel_url,model,response) VALUES (?,?,?)",(claim.url,result.model,json.dumps(result.data,ensure_ascii=False))).lastrowid
             classification = decode_prediction(result.data, self.taxonomy)
             with closing(self.inventory.connect()) as db, db:
                 db.execute("BEGIN IMMEDIATE")
@@ -52,8 +55,13 @@ class ClassificationWorker:
             return "completed"
         except Exception as exc:
             # Do not persist raw provider errors, which can contain private metadata.
+            safe_errors = {"Invalid nonnegative range","Difficulty must be an integer from 1 to 5","Cost requires a currency","Active time cannot exceed total time","Primary attribute cannot also be secondary","Invalid confidence","Label was rejected","Unknown or rejected label","Subcategory requires an active category","Expired claim"}
+            detail = str(exc) if str(exc) in safe_errors else type(exc).__name__
+            if raw_id is not None:
+                with closing(self.inventory.connect()) as db, db:
+                    db.execute("UPDATE classification_raw_responses SET validation_error=? WHERE id=?", (detail,raw_id))
             try:
-                self.queue.fail(claim, type(exc).__name__)
+                self.queue.fail(claim, detail)
             except ValueError:
                 return "expired"
             return "failed"

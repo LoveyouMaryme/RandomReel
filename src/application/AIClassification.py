@@ -18,7 +18,29 @@ class AIProvider(Protocol):
     def classify(self, metadata: dict, labels: list) -> AIResult: ...
 
 
+def repair_prediction(data):
+    from copy import deepcopy
+    data = deepcopy(data)
+    p = data["progression"]
+    if p.get("secondary_attributes") is not None:
+        p["secondary_attributes"] = list(dict.fromkeys(v for v in p["secondary_attributes"] if v != p.get("primary_attribute")))
+    r = data["requirements"]
+    if r.get("cost") is not None and not r.get("currency"):
+        r["cost"] = None
+    return data
+
+class ValidationTaxonomy:
+    def propose(self, kind, name, parent_id=None):
+        from src.domain.Taxonomy import normalize_label
+        normalize_label(name)
+        return 1
+
 def decode_prediction(data, taxonomy):
+    data = repair_prediction(data)
+    _decode(data, ValidationTaxonomy())
+    return _decode(data, taxonomy)
+
+def _decode(data, taxonomy):
     identity = dict(data["identity"])
     requirements = dict(data["requirements"])
     progression = dict(data["progression"])
