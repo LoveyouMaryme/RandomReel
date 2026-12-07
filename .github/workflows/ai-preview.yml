@@ -1,0 +1,27 @@
+name: AI Classification Preview
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: API model identifier
+        required: true
+        default: gpt-6-luna
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Classify synthetic examples
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ inputs.model }}
+        run: python -m src.ai_preview
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-classification-preview
+          path: preview.json
