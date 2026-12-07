@@ -75,3 +75,27 @@ class QuestLifecycle:
             import sqlite3
             db.row_factory=sqlite3.Row
             return [dict(row) for row in db.execute("SELECT * FROM quest_attempts ORDER BY finished_at,id")]
+
+    def abandon(self, quest_id):
+        with closing(self.inventory.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row=db.execute("""SELECT a.prediction_id,a.reel_url,j.before_video,j.initial_ability,j.expectations,j.plan,j.started_at
+                FROM active_quests a LEFT JOIN quest_journal j ON a.id=j.quest_id WHERE a.id=?""",(quest_id,)).fetchone()
+            if row is None:
+                raise ValueError("Unknown active quest")
+            pid,url,before,ability,expectations,plan,started=row
+            balance=db.execute("SELECT balance FROM refusal_wallet WHERE id=1").fetchone()[0]
+            attempt_id=uuid4().hex
+            db.execute("""INSERT INTO quest_attempts(id,prediction_id,reel_url,outcome,before_video,initial_ability,expectations,plan,started_at)
+                VALUES (?,?,?,'abandoned',?,?,?,?,?)""",(attempt_id,pid,url,before,ability,expectations,plan,started))
+            db.execute("DELETE FROM quest_journal WHERE quest_id=?",(quest_id,))
+            db.execute("DELETE FROM active_quests WHERE id=?",(quest_id,))
+            db.execute("""INSERT INTO roulette_preferences(reel_url,refusals) VALUES (?,1)
+                ON CONFLICT(reel_url) DO UPDATE SET refusals=refusals+1""",(url,))
+            expires=None
+            if balance>0:
+                db.execute("UPDATE refusal_wallet SET balance=balance-1 WHERE id=1")
+            else:
+                expires=db.execute("SELECT datetime('now','+24 hours')").fetchone()[0]
+                db.execute("INSERT INTO quest_slot_cooldowns(expires_at) VALUES (?)",(expires,))
+            return {"attempt_id":attempt_id,"refusal_points_spent":int(balance>0),"cooldown_until":expires}

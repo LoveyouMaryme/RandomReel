@@ -26,6 +26,10 @@ class Roulette:
                 refusals INTEGER NOT NULL DEFAULT 0,
                 removed INTEGER NOT NULL DEFAULT 0
             );
+            CREATE TABLE IF NOT EXISTS quest_slot_cooldowns (
+                id INTEGER PRIMARY KEY,
+                expires_at TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS active_quests (
                 id INTEGER PRIMARY KEY, prediction_id INTEGER NOT NULL REFERENCES mission_predictions(id),
                 reel_url TEXT NOT NULL UNIQUE, assigned_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -48,8 +52,15 @@ class Roulette:
                 result.append((pid,url,data))
         return result
 
+    def _occupied(self, db):
+        return db.execute("SELECT (SELECT COUNT(*) FROM active_quests)+(SELECT COUNT(*) FROM quest_slot_cooldowns WHERE expires_at>CURRENT_TIMESTAMP)").fetchone()[0]
+
+    def cooldowns(self):
+        with closing(self.inventory.connect()) as db:
+            return [row[0] for row in db.execute("SELECT expires_at FROM quest_slot_cooldowns WHERE expires_at>CURRENT_TIMESTAMP ORDER BY expires_at")]
+
     def _assign(self,db,pid,url,data):
-        if db.execute("SELECT COUNT(*) FROM active_quests").fetchone()[0]>=3:
+        if self._occupied(db)>=3:
             raise ValueError("All quest slots occupied")
         db.execute("CREATE TABLE IF NOT EXISTS quest_id_sequence (id INTEGER PRIMARY KEY AUTOINCREMENT)")
         db.execute("INSERT INTO quest_id_sequence DEFAULT VALUES")
@@ -61,7 +72,7 @@ class Roulette:
     def draw(self):
         with closing(self.inventory.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            if db.execute("SELECT COUNT(*) FROM active_quests").fetchone()[0]>=3:
+            if self._occupied(db)>=3:
                 raise ValueError("All quest slots occupied")
             refusals,offered,raw=db.execute("SELECT refusals,offered,excluded FROM roulette_session WHERE id=1").fetchone()
             eligible=self._eligible(db,json.loads(raw))
