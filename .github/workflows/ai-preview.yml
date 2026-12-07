@@ -6,22 +6,46 @@ on:
         description: API model identifier
         required: true
         default: gpt-6-luna
+      bulk:
+        description: Test DO IT collection from historical repository fixture
+        type: boolean
+        default: false
+      budget:
+        description: Estimated USD stop threshold
+        default: '0.30'
 jobs:
   preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
       - name: Classify synthetic examples
+        if: ${{ !inputs.bulk }}
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: ${{ inputs.model }}
         run: python -m src.ai_preview
+      - name: Classify collection
+        if: ${{ inputs.bulk }}
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ inputs.model }}
+          BULK_BUDGET: ${{ inputs.budget }}
+        run: |
+          git show a21a3f62899fc778126abe6e5f22465bff039c83:data/saved_collections.json > bulk-source.json
+          python -m src.bulk_preview
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ai-classification-preview
-          path: preview.json
+          path: |
+            preview.json
+            preview.html
+            bulk-report.json
+            bulk-report.html
+            bulk.db
