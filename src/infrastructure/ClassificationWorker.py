@@ -1,4 +1,5 @@
 from contextlib import closing
+from src.application.ReviewedExamples import retrieve_examples
 from dataclasses import asdict
 import json
 from src.application.AIClassification import decode_prediction
@@ -31,6 +32,7 @@ class ClassificationWorker:
             # Do not send personal collection names or saved timestamps.
             supplied = {k: metadata[k] for k in ("title", "description", "hashtags")}
             labels = [r for r in self.taxonomy.list_labels() if r["status"] in ("approved", "provisional")]
+            supplied['reviewed_examples'] = retrieve_examples(self.inventory, supplied)
             result = self.provider.classify(supplied, labels)
             cost = None
             if self.input_rate is not None and self.output_rate is not None:
