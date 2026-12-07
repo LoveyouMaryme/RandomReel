@@ -24,9 +24,11 @@ def test_persistent_refusals_and_slots(tmp_path):
         r=Roulette(inv,random.Random(1))
     offer=r.draw()
     assert offer["assigned"] and offer["url"] not in refused
+    assert r.refusal_balance()["balance"] == 0
     for _ in range(2):
-        r.draw()
-        r.accept()
+        r=Roulette(inv,random.Random(1))
+        assert r.draw()["assigned"]
+        assert r.refusal_balance()["balance"] == 0
     assert len(r.active())==3
     with pytest.raises(ValueError):
         r.draw()
