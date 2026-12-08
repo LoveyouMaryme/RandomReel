@@ -62,3 +62,25 @@ def test_abandonment_cost_and_cooldown(tmp_path):
         db.execute("UPDATE quest_slot_cooldowns SET expires_at=datetime('now','-1 second')")
     assert r.draw()["assigned"]
     assert all(a["outcome"]=="abandoned" for a in lifecycle.history())
+
+
+def test_audio_journal_and_optional_transcription(tmp_path):
+    inv=SQLiteInventory(tmp_path/"audio.db")
+    store=SQLiteMissionClassifications(inv)
+    url="https://www.instagram.com/reel/Audio1/"
+    inv.upsert([Reel("","","",url)])
+    store.predict(url,"fake",MissionClassification(MissionIdentity(ContentKind.ACTIONABLE,objective="Practice"),MissionRequirements(safety=SafetyStatus.CLEAR)))
+    r=Roulette(inv)
+    lifecycle=QuestLifecycle(inv)
+    r.draw()
+    q=r.accept()["quest_id"]
+    lifecycle.start(q,recording="before.m4a",kind="audio")
+    with pytest.raises(ValueError):
+        lifecycle.complete(q,outcome="success",recording="after.mp4")
+    lifecycle.complete(q,outcome="success",recording="after.mp4",transcribe=True,perceived_difficulty=3,independence="guided")
+    row=lifecycle.history()[0]
+    assert row["before_kind"]=="audio"
+    assert row["before_transcription"]==0
+    assert row["after_transcription"]==1
+    assert row["reflection"]==""
+    assert row["perceived_difficulty"]==3
