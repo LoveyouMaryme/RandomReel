@@ -27,7 +27,8 @@ def create_app(path):
             removed={r[0] for r in db.execute("SELECT reel_url FROM roulette_preferences WHERE removed=1")}
             predictions=dict(db.execute("SELECT reel_url,MAX(id) FROM mission_predictions GROUP BY reel_url"))
         active=[dict(q,started=q["id"] in started,mission=classifications.effective(q["prediction_id"])["effective"]) for q in roulette.active()]
-        return {"wallet":roulette.refusal_balance(),"active":active,"cooldowns":roulette.cooldowns(),"profile":journal.progression.profile(),"eligible":eligible,"inventory":[dict(asdict(r),mission=classifications.effective(predictions[r.url])["effective"] if r.url in predictions else None) for r in inv.list_reels() if r.url not in removed],"history":journal.history()}
+        reels={r.url:dict(asdict(r),mission=classifications.effective(predictions[r.url])["effective"] if r.url in predictions else None) for r in inv.list_reels()}
+        return {"reels":reels,"wallet":roulette.refusal_balance(),"active":active,"cooldowns":roulette.cooldowns(),"profile":journal.progression.profile(),"eligible":eligible,"inventory":[r for url,r in reels.items() if url not in removed],"history":journal.history()}
     @app.post("/api/action/{action}")
     def action(action:str, data:dict):
         try:
