@@ -2,6 +2,7 @@
 from contextlib import closing
 from uuid import uuid4
 from src.infrastructure.SQLiteRoulette import Roulette
+from src.infrastructure.SQLiteProgression import SQLiteProgression
 
 
 class QuestLifecycle:
@@ -35,9 +36,26 @@ class QuestLifecycle:
                 );
             """)
 
-    def start(self, quest_id, *, before_video, initial_ability, expectations, plan):
-        if not all(isinstance(v,str) and v.strip() for v in (before_video,initial_ability,expectations,plan)):
-            raise ValueError("Before video and preparation are required")
+            db.execute("BEGIN IMMEDIATE")
+            for table, columns in {
+                "quest_journal": {"before_kind":"TEXT NOT NULL DEFAULT 'video'", "before_transcription":"INTEGER NOT NULL DEFAULT 0"},
+                "quest_attempts": {"before_kind":"TEXT NOT NULL DEFAULT 'video'", "after_kind":"TEXT NOT NULL DEFAULT 'video'", "before_transcription":"INTEGER NOT NULL DEFAULT 0", "after_transcription":"INTEGER NOT NULL DEFAULT 0", "perceived_difficulty":"INTEGER", "independence":"TEXT"}
+            }.items():
+                existing={row[1] for row in db.execute(f"PRAGMA table_info({table})")}
+                for name, definition in columns.items():
+                    if name not in existing:
+                        db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+
+        self.progression=SQLiteProgression(inventory)
+
+    @staticmethod
+    def _recording(reference, kind, transcription):
+        if not isinstance(reference,str) or not reference.strip() or kind not in ("audio","video") or type(transcription) is not bool:
+            raise ValueError("Valid recording reference, kind and consent required")
+
+    def start(self, quest_id, *, before_video=None, recording=None, kind="video", transcribe=False, initial_ability="", expectations="", plan=""):
+        before_video=recording if recording is not None else before_video
+        self._recording(before_video,kind,transcribe)
         with closing(self.inventory.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             if not db.execute("SELECT 1 FROM active_quests WHERE id=?",(quest_id,)).fetchone():
@@ -46,12 +64,16 @@ class QuestLifecycle:
                 raise ValueError("Quest already started")
             db.execute("INSERT INTO quest_journal(quest_id,before_video,initial_ability,expectations,plan) VALUES (?,?,?,?,?)",
                        (quest_id,before_video,initial_ability,expectations,plan))
+            db.execute("UPDATE quest_journal SET before_kind=?,before_transcription=? WHERE quest_id=?",(kind,int(transcribe),quest_id))
 
-    def complete(self, quest_id, *, outcome, after_video, reflection, lessons):
+    def complete(self, quest_id, *, outcome, after_video=None, recording=None, kind="video", transcribe=False, reflection="", lessons="", perceived_difficulty=None, independence=None, active_minutes=None):
         if outcome not in ("success","partial","failed"):
             raise ValueError("Invalid outcome")
-        if not all(isinstance(v,str) and v.strip() for v in (after_video,reflection,lessons)):
-            raise ValueError("After video and reflection are required")
+        after_video=recording if recording is not None else after_video
+        self._recording(after_video,kind,transcribe)
+        if recording is not None or perceived_difficulty is not None or independence is not None:
+            if type(perceived_difficulty) is not int or not 1<=perceived_difficulty<=5 or independence not in ("assisted","guided","independent","advanced"):
+                raise ValueError("Quick assessment required")
         with closing(self.inventory.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             row=db.execute("""SELECT a.prediction_id,a.reel_url,j.before_video,j.initial_ability,j.expectations,j.plan,j.started_at
@@ -62,13 +84,17 @@ class QuestLifecycle:
             attempt_id=uuid4().hex
             db.execute("""INSERT INTO quest_attempts(id,prediction_id,reel_url,outcome,before_video,initial_ability,expectations,plan,after_video,reflection,lessons,started_at)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",(attempt_id,pid,url,outcome,before,ability,expectations,plan,after_video,reflection,lessons,started))
+            db.execute("""UPDATE quest_attempts SET before_kind=COALESCE((SELECT before_kind FROM quest_journal WHERE quest_id=?),'video'),before_transcription=COALESCE((SELECT before_transcription FROM quest_journal WHERE quest_id=?),0) WHERE id=?""",(quest_id,quest_id,attempt_id))
             db.execute("DELETE FROM quest_journal WHERE quest_id=?",(quest_id,))
             db.execute("DELETE FROM active_quests WHERE id=?",(quest_id,))
+            db.execute("UPDATE quest_attempts SET after_kind=?,after_transcription=?,perceived_difficulty=?,independence=? WHERE id=?",(kind,int(transcribe),perceived_difficulty,independence,attempt_id))
             balance,capacity,progress=db.execute("SELECT balance,capacity,completion_progress FROM refusal_wallet WHERE id=1").fetchone()
             progress+=1
             earned=int(progress==3 and balance<capacity)
             db.execute("UPDATE refusal_wallet SET balance=?,completion_progress=? WHERE id=1",(balance+earned,progress%3))
-            return {"attempt_id":attempt_id,"refusal_points_earned":earned,"balance":balance+earned,"completion_progress":progress%3}
+            reward=self.progression.award(db,attempt_id,pid,outcome,perceived_difficulty,independence,active_minutes)
+            balance,capacity=db.execute("SELECT balance,capacity FROM refusal_wallet WHERE id=1").fetchone()
+            return {"attempt_id":attempt_id,"refusal_points_earned":earned,"balance":balance,"capacity":capacity,"completion_progress":progress%3,"reward":reward}
 
     def history(self):
         with closing(self.inventory.connect()) as db:
