@@ -21,3 +21,12 @@ def test_contextual_rewards_are_bounded():
     assert rules.reward("abandoned",difficulty=5,active_minutes=120,estimated_minutes=120)==0
     with pytest.raises(ValueError):
         rules.reward("success",difficulty=6)
+
+
+def test_attribute_distribution():
+    rules=ProgressionRules()
+    assert rules.attribute_rewards(200,"manual",["creative"])=={"manual":140,"creative":60}
+    assert rules.attribute_rewards(200,"manual",["creative","intellectual"])=={"manual":140,"creative":30,"intellectual":30}
+    assert rules.attribute_rewards(200,"manual")=={"manual":200}
+    assert rules.attribute_rewards(200,None)=={}
+    assert sum(rules.attribute_rewards(103,"manual",["creative","creative","manual","social"]).values())==103

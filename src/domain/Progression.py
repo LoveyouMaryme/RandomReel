@@ -31,3 +31,18 @@ class ProgressionRules:
         if xp < 0:
             raise ValueError("XP cannot be negative")
         return 1 + isqrt(xp // self.xp_curve)
+
+
+    def attribute_rewards(self, xp, primary, secondary=()):
+        from src.domain.Classification import Attribute
+        if type(xp) is not int or xp < 0:
+            raise ValueError("XP must be a nonnegative integer")
+        if primary is None:
+            return {}
+        primary = Attribute(primary)
+        secondary = sorted(set(Attribute(a) for a in secondary or ()) - {primary})
+        if not secondary:
+            return {primary: xp}
+        main = (xp * 70 + 50) // 100
+        share, remainder = divmod(xp - main, len(secondary))
+        return {primary: main, **{a: share + int(i < remainder) for i,a in enumerate(secondary)}}
