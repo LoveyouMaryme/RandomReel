@@ -84,3 +84,22 @@ def test_audio_journal_and_optional_transcription(tmp_path):
     assert row["after_transcription"]==1
     assert row["reflection"]==""
     assert row["perceived_difficulty"]==3
+
+
+def test_persistent_progression(tmp_path):
+    inv=SQLiteInventory(tmp_path/"progress.db")
+    store=SQLiteMissionClassifications(inv)
+    url="https://www.instagram.com/reel/Progress1/"
+    inv.upsert([Reel("","","",url)])
+    store.predict(url,"fake",MissionClassification(MissionIdentity(ContentKind.ACTIONABLE,objective="Practice"),MissionRequirements(safety=SafetyStatus.CLEAR)))
+    r=Roulette(inv)
+    lifecycle=QuestLifecycle(inv)
+    r.draw()
+    q=r.accept()["quest_id"]
+    lifecycle.start(q,recording="before",kind="audio")
+    result=lifecycle.complete(q,outcome="success",recording="after",perceived_difficulty=3,independence="guided")
+    assert result["reward"]["xp"]==100
+    assert QuestLifecycle(inv).progression.profile()["xp"]==100
+    assert QuestLifecycle(inv).progression.profile()["level"]==2
+    assert lifecycle.progression.capacity(5)==4
+    assert lifecycle.progression.capacity(50)==8

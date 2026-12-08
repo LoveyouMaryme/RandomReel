@@ -2,6 +2,7 @@
 from contextlib import closing
 from uuid import uuid4
 from src.infrastructure.SQLiteRoulette import Roulette
+from src.infrastructure.SQLiteProgression import SQLiteProgression
 
 
 class QuestLifecycle:
@@ -45,6 +46,8 @@ class QuestLifecycle:
                     if name not in existing:
                         db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
 
+        self.progression=SQLiteProgression(inventory)
+
     @staticmethod
     def _recording(reference, kind, transcription):
         if not isinstance(reference,str) or not reference.strip() or kind not in ("audio","video") or type(transcription) is not bool:
@@ -63,7 +66,7 @@ class QuestLifecycle:
                        (quest_id,before_video,initial_ability,expectations,plan))
             db.execute("UPDATE quest_journal SET before_kind=?,before_transcription=? WHERE quest_id=?",(kind,int(transcribe),quest_id))
 
-    def complete(self, quest_id, *, outcome, after_video=None, recording=None, kind="video", transcribe=False, reflection="", lessons="", perceived_difficulty=None, independence=None):
+    def complete(self, quest_id, *, outcome, after_video=None, recording=None, kind="video", transcribe=False, reflection="", lessons="", perceived_difficulty=None, independence=None, active_minutes=None):
         if outcome not in ("success","partial","failed"):
             raise ValueError("Invalid outcome")
         after_video=recording if recording is not None else after_video
@@ -89,7 +92,9 @@ class QuestLifecycle:
             progress+=1
             earned=int(progress==3 and balance<capacity)
             db.execute("UPDATE refusal_wallet SET balance=?,completion_progress=? WHERE id=1",(balance+earned,progress%3))
-            return {"attempt_id":attempt_id,"refusal_points_earned":earned,"balance":balance+earned,"completion_progress":progress%3}
+            reward=self.progression.award(db,attempt_id,pid,outcome,perceived_difficulty,independence,active_minutes)
+            balance,capacity=db.execute("SELECT balance,capacity FROM refusal_wallet WHERE id=1").fetchone()
+            return {"attempt_id":attempt_id,"refusal_points_earned":earned,"balance":balance,"capacity":capacity,"completion_progress":progress%3,"reward":reward}
 
     def history(self):
         with closing(self.inventory.connect()) as db:
