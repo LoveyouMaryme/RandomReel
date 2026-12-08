@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "RandomReel",
+    "slug": "randomreel",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "android": {
+      "package": "com.randomreel.app",
+      "usesCleartextTraffic": true
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,2 @@
+# Android first milestone
+Install the debug APK from GitHub Actions. Start the existing Python prototype in Termux with python -m src.prototype --db data/inventory.db. Launch RandomReel from the home screen. This first Expo shell reuses the existing four-tab web interface through a loopback WebView; native screens and standalone backend are subsequent work. No database is bundled. Debug signing is for testing only.
