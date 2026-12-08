@@ -6,7 +6,7 @@ const title=m=>m?.identity?.name||m?.identity?.objective||'Unclassified Reel';
 const link=u=>'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Open Reel ↗</a>';
 function reelPlayer(u){return link(u)}
 function reel(u){return state.reels?.[u]||state.inventory.find(r=>r.url===u)||{}}
-function visual(r,m){let t=r.thumbnail_url;return '<div class="thumb"><span aria-hidden="true">'+(symbols[m?.progression?.primary_attribute]||'✨')+'</span>'+(t&&/^https:\/\//i.test(t)?'<img loading="lazy" src="'+esc(t)+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()">':'')+'</div>'}
+function visual(r,m){let t=r.thumbnail_url;return '<div class="thumb"><span aria-hidden="true">'+(symbols[m?.progression?.primary_attribute]||'✨')+'</span>'+(t&&(/^https:\/\//i.test(t)||/^\/api\/thumbnail\/[a-f0-9]{64}$/.test(t))?'<img loading="lazy" src="'+esc(t)+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()">':'')+'</div>'}
 function card(m,u){return visual(reel(u),m)+'<h3>'+esc(title(m))+'</h3><p>'+esc(m?.identity?.objective||'')+'</p><small>Difficulty '+esc(m?.requirements?.difficulty??'?')+'/5</small><p>'+link(u)+'</p>'}
 const symbols={social:'🤝',physical:'🏐',creative:'🎨',intellectual:'📚',manual:'🛠️'};
 function lootCard(r,win=false){return '<div class="lootcard'+(win?' winner':'')+'">'+visual(r,r.mission)+'<small style="color:white">'+esc(title(r.mission).slice(0,65))+'</small></div>'}
