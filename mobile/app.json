@@ -16,6 +16,14 @@
             "usesCleartextTraffic": true
           }
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose your RandomReel profile picture.",
+          "cameraPermission": "Take your RandomReel profile picture.",
+          "microphonePermission": false
+        }
       ]
     ]
   }
