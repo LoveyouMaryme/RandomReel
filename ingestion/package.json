@@ -1,0 +1,14 @@
+{
+  "name": "randomreel-ingestion",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "test": "node --test *.test.mjs"
+  },
+  "dependencies": {
+    "adm-zip": "0.5.16"
+  }
+}
