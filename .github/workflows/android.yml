@@ -22,6 +22,31 @@ jobs:
           java-version: 17
       - run: npm install
       - run: npx expo prebuild --platform android --no-install
+      - name: Bundle JavaScript in installable debug APK
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          import re
+          s, n = re.subn(r'(?m)^\s*debuggableVariants\s*=.*
+        working-directory: mobile/android
+      - name: Verify embedded JavaScript bundle
+        run: |
+          python - <<'PY'
+          from zipfile import ZipFile
+          with ZipFile("android/app/build/outputs/apk/debug/app-debug.apk") as apk:
+              assert apk.getinfo("assets/index.android.bundle").file_size > 0
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          if-no-files-found: error
+          name: RandomReel-Android
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+, '', s)
+          assert "react {" in s
+          p.write_text(s.replace("react {", "react {\n    debuggableVariants = []", 1))
+          PY
       - run: ./gradlew assembleDebug
         working-directory: mobile/android
       - uses: actions/upload-artifact@v4
