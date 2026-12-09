@@ -24,7 +24,7 @@ jobs:
       - name: Align native dependencies with Expo SDK
         run: npx expo install --fix
       - name: Verify thumbnail retrieval logic
-        run: node --test thumbnail.test.mjs sandbox.test.mjs
+        run: node --test thumbnail.test.mjs sandbox.test.mjs journal.test.mjs
       - name: Inspect Expo native module resolution
         run: npx expo-modules-autolinking resolve --platform android
       - run: npx expo prebuild --platform android --no-install
