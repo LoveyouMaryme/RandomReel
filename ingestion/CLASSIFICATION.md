@@ -1,0 +1,2 @@
+# Classification migration
+Use ClassificationStore with the existing inventory database, and Taxonomy with its db connection. Version 2 predictions and group reviews use existing Python table names and JSON fields. Validation is stricter for field types. Unicode normalization approximates Python casefold; full Unicode parity remains pending. No AI calls or mobile changes. Run npm --prefix ingestion test.
