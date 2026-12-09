@@ -1,0 +1,2 @@
+# Migration status
+Node ingestion, classification, taxonomy, queue, worker and preview entrypoints are implemented. Android gameplay is JavaScript. Python source and CI remain temporarily as parity reference until actual export/database comparison, live provider validation, and gameplay parity pass. Preview budget is an estimated stop threshold, not a hard spending cap. No automatic paid API calls in CI. The preview workflow is manually dispatched. Do not delete the Python reference before validation.

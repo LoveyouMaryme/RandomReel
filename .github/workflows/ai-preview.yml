@@ -21,15 +21,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: '3.13'
+          node-version: '22'
+      - run: npm --prefix ingestion install
       - name: Classify synthetic examples
         if: ${{ !inputs.bulk }}
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: ${{ inputs.model }}
-        run: python -m src.ai_preview
+        run: node ingestion/preview.mjs
       - name: Classify collection
         if: ${{ inputs.bulk }}
         env:
@@ -38,7 +39,7 @@ jobs:
           BULK_BUDGET: ${{ inputs.budget }}
         run: |
           git show a21a3f62899fc778126abe6e5f22465bff039c83:data/saved_collections.json > bulk-source.json
-          python -m src.bulk_preview
+          node ingestion/preview.mjs bulk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
