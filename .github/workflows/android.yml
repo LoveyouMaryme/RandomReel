@@ -21,8 +21,16 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm install
+      - name: Align native dependencies with Expo SDK
+        run: npx expo install --fix
+      - name: Verify thumbnail retrieval logic
+        run: node --test thumbnail.test.mjs
+      - name: Inspect Expo native module resolution
+        run: npx expo-modules-autolinking resolve --platform android
       - run: npx expo prebuild --platform android --no-install
       - run: ./gradlew assembleRelease
+        env:
+          EXPO_USE_PRECOMPILED_MODULES: '0'
         working-directory: mobile/android
       - name: Verify embedded JavaScript bundle
         run: |
