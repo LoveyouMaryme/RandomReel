@@ -6,7 +6,8 @@
     "orientation": "portrait",
     "android": {
       "package": "com.randomreel.app",
-      "usesCleartextTraffic": true
+      "usesCleartextTraffic": true,
+      "softwareKeyboardLayoutMode": "resize"
     },
     "plugins": [
       [
