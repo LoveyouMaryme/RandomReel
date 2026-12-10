@@ -5,3 +5,5 @@ export const tickSource=wav('tick',[850],0,.065),chimeSource=wav('landing',[523.
 export const memorySource=wav('memory',[659.25,783.99],.045,.18),selectionSource=wav('selection',[523.25,783.99],.055,.24),assessmentSource=wav('assessment',[523.25,659.25,783.99,1046.5],.095,.65),levelSource=wav('level',[392,523.25,659.25,783.99,1046.5,1318.5],.115,.7),jobSource=wav('job',[440,554.37,659.25,880,1108.73],.13,.65),slotSource=wav('slot',[392,523.25,783.99,1046.5],.13,.5),laterSource=wav('later',[523.25,440,349.23],.16,.4),refuseSource=wav('refuse',[580,390,290,160,85],.12,.23);
 
 export const attributeSource=wav('attribute-gain',[523.25,659.25],.1,.32),jobGainSource=wav('job-gain',[587.33,783.99,987.77],.09,.35),skillGainSource=wav('skill-gain',[659.25,987.77,1318.5],.075,.35);
+
+export const refillSource=wav('refill',[987.77,1318.5],.09,.4);
