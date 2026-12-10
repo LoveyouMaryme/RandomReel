@@ -4,7 +4,8 @@ from contextlib import closing
 from dataclasses import asdict
 from pathlib import Path
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
+from src.thumbnails import ThumbnailCache, image_type
 from src.infrastructure.SQLiteInventory import SQLiteInventory
 from src.infrastructure.SQLiteRoulette import Roulette
 from src.infrastructure.SQLiteQuestLifecycle import QuestLifecycle
@@ -16,6 +17,16 @@ def create_app(path):
     journal=QuestLifecycle(inv)
     classifications=SQLiteMissionClassifications(inv)
     app=FastAPI()
+    cache=ThumbnailCache(path)
+    @app.get('/api/thumbnail/{key}')
+    def thumbnail(key: str):
+        if len(key)!=64 or any(c not in '0123456789abcdef' for c in key):
+            raise HTTPException(404)
+        try:
+            data=(cache.root / key).read_bytes()
+            return Response(data, media_type='image/'+image_type(data))
+        except (OSError, ValueError):
+            raise HTTPException(404)
     @app.get("/",response_class=HTMLResponse)
     def home():
         return Path(__file__).with_name("prototype.html").read_text()
@@ -27,7 +38,11 @@ def create_app(path):
             removed={r[0] for r in db.execute("SELECT reel_url FROM roulette_preferences WHERE removed=1")}
             predictions=dict(db.execute("SELECT reel_url,MAX(id) FROM mission_predictions GROUP BY reel_url"))
         active=[dict(q,started=q["id"] in started,mission=classifications.effective(q["prediction_id"])["effective"]) for q in roulette.active()]
-        return {"wallet":roulette.refusal_balance(),"active":active,"cooldowns":roulette.cooldowns(),"profile":journal.progression.profile(),"eligible":eligible,"inventory":[dict(asdict(r),mission=classifications.effective(predictions[r.url])["effective"] if r.url in predictions else None) for r in inv.list_reels() if r.url not in removed],"history":journal.history()}
+        reels={r.url:dict(asdict(r),mission=classifications.effective(predictions[r.url])["effective"] if r.url in predictions else None) for r in inv.list_reels()}
+        for url, reel in reels.items():
+            if cache.existing(url):
+                reel["thumbnail_url"]="/api/thumbnail/"+cache.key(url)
+        return {"reels":reels,"wallet":roulette.refusal_balance(),"active":active,"cooldowns":roulette.cooldowns(),"profile":journal.progression.profile(),"eligible":eligible,"inventory":[r for url,r in reels.items() if url not in removed],"history":journal.history()}
     @app.post("/api/action/{action}")
     def action(action:str, data:dict):
         try:
