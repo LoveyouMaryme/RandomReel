@@ -62,3 +62,7 @@ name: RandomReel visual smoke journey
 - extendedWaitUntil:
     visible: "Active quests"
     timeout: 10000
+
+- assertVisible:
+    id: roulette-winning-card
+- takeScreenshot: roulette-landing

@@ -7,3 +7,6 @@ export const memorySource=wav('memory',[659.25,783.99],.045,.18),selectionSource
 export const attributeSource=wav('attribute-gain',[523.25,659.25],.1,.32),jobGainSource=wav('job-gain',[587.33,783.99,987.77],.09,.35),skillGainSource=wav('skill-gain',[659.25,987.77,1318.5],.075,.35);
 
 export const refillSource=wav('refill',[987.77,1318.5],.09,.4);
+
+// Dedicated Play landing sound; other reward and acceptance sounds stay unchanged.
+export const rouletteLandingSource=wav('roulette-landing-v1',[523.25,659.25,783.99,1046.5],.095,.65);

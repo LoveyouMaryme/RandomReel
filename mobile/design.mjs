@@ -8,3 +8,10 @@ export function waveBars(samples=[]){return Array(WAVE_BARS).fill(0).concat(samp
 
 // Align the bottom of the focused writing box just above the resized viewport.
 export function writingScrollTarget({offset,fieldTop,fieldHeight,viewportTop,viewportHeight,gap=8}){return Math.max(0,offset+fieldTop+fieldHeight-(viewportTop+viewportHeight)+gap)}
+
+// PR19: constant speed for 85% of time, then continuous linear braking to rest.
+export const ROULETTE_BRAKE_START=.85;
+export const ROULETTE_CARD_COUNT=60;
+export const ROULETTE_WINNER_STYLE=Object.freeze({borderColor:'#C5A45C',backgroundColor:'#FFF9E9',shadowColor:'#B49458',shadowOpacity:.85,shadowRadius:9,elevation:6});
+export function rouletteProgress(time){const t=Math.max(0,Math.min(1,time)),b=ROULETTE_BRAKE_START,tail=1-b,v=1/(b+tail/2);if(t>=1)return 1;if(t<=b)return v*t;const u=(t-b)/tail;return v*(b+tail*(u-u*u/2))}
+export function rouletteEndpoints(direction){return direction>0?{start:ROULETTE_CARD_COUNT-3,end:2}:{start:2,end:ROULETTE_CARD_COUNT-3}}
