@@ -6,7 +6,8 @@
     "orientation": "portrait",
     "android": {
       "package": "com.randomreel.app",
-      "usesCleartextTraffic": true
+      "usesCleartextTraffic": true,
+      "softwareKeyboardLayoutMode": "resize"
     },
     "plugins": [
       [
@@ -20,9 +21,15 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose your RandomReel profile picture.",
-          "cameraPermission": "Take your RandomReel profile picture.",
-          "microphonePermission": false
+          "photosPermission": "Choose quest and profile photos.",
+          "cameraPermission": "Capture quest videos and photos.",
+          "microphonePermission": "Record audio for quest videos."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Record private quest reflections."
         }
       ]
     ]

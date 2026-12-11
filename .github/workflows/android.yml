@@ -23,8 +23,18 @@ jobs:
       - run: npm install
       - name: Align native dependencies with Expo SDK
         run: npx expo install --fix
+      - name: Validate mobile JavaScript and JSX syntax
+        run: |
+          node - <<'JS'
+          const fs = require('node:fs');
+          const {parse} = require('@babel/parser');
+          for (const file of fs.readdirSync('.').filter(f => /\.(js|mjs)$/.test(f))) {
+            parse(fs.readFileSync(file, 'utf8'), {sourceType: 'unambiguous', plugins: ['jsx']});
+            console.log('Syntax OK:', file);
+          }
+          JS
       - name: Verify thumbnail retrieval logic
-        run: node --test thumbnail.test.mjs sandbox.test.mjs
+        run: node --test thumbnail.test.mjs sandbox.test.mjs journal.test.mjs
       - name: Inspect Expo native module resolution
         run: npx expo-modules-autolinking resolve --platform android
       - run: npx expo prebuild --platform android --no-install
