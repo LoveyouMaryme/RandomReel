@@ -29,7 +29,12 @@ jobs:
           const fs = require('node:fs');
           const {parse} = require('@babel/parser');
           for (const file of fs.readdirSync('.').filter(f => /\.(js|mjs)$/.test(f))) {
-            parse(fs.readFileSync(file, 'utf8'), {sourceType: 'unambiguous', plugins: ['jsx']});
+            try {
+              parse(fs.readFileSync(file, 'utf8'), {sourceType: 'unambiguous', plugins: ['jsx']});
+            } catch (error) {
+              console.error('Syntax error in '+file+': '+error.message);
+              process.exit(1);
+            }
             console.log('Syntax OK:', file);
           }
           JS
