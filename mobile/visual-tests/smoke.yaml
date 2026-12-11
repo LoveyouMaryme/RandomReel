@@ -5,7 +5,10 @@ name: RandomReel visual smoke journey
 - extendedWaitUntil:
     visible: "Active quests"
     timeout: 30000
-- assertVisible: "RandomReel"
+- assertVisible: "SideBloom"
+- assertVisible: "Your everyday adventure"
+- assertVisible:
+    id: roll-quest
 - takeScreenshot: play
 - tapOn: "Journal"
 - assertVisible: "Your journal"
@@ -51,14 +54,61 @@ name: RandomReel visual smoke journey
     visible: "Active quests"
     timeout: 10000
 - scrollUntilVisible:
-    element: ".*Roll for a quest"
+    element:
+      id: roll-quest
     direction: UP
-- tapOn: ".*Roll for a quest"
+- tapOn:
+    id: roll-quest
 - extendedWaitUntil:
     visible: "Let's do it now!"
     timeout: 25000
 - takeScreenshot: quest-offer
-- tapOn: "Maybe another time"
+- assertVisible:
+    id: offer-now
+- assertVisible:
+    id: offer-later
+- assertVisible:
+    id: offer-no
+- tapOn:
+    id: offer-later
 - extendedWaitUntil:
     visible: "Active quests"
     timeout: 10000
+
+- assertVisible:
+    id: roulette-winning-card
+- takeScreenshot: roulette-landing
+
+# Regression: the reported Sandbox state has 2/3 active slots and 1 refusal.
+- tapOn: "Character"
+- scrollUntilVisible:
+    element: "Enter sandbox"
+    direction: UP
+- tapOn: "Enter sandbox"
+- extendedWaitUntil:
+    visible: "SANDBOX · TEST SAVE"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: roll-quest
+    direction: DOWN
+- tapOn:
+    id: roll-quest
+- extendedWaitUntil:
+    visible:
+      id: offer-now
+    timeout: 25000
+- assertVisible:
+    id: offer-later
+- assertVisible:
+    id: offer-no
+- tapOn:
+    id: offer-later
+- extendedWaitUntil:
+    notVisible:
+      id: offer-later
+    timeout: 10000
+- scrollUntilVisible:
+    element: "All quest slots filled"
+    direction: DOWN
+- assertVisible: "All quest slots filled"
