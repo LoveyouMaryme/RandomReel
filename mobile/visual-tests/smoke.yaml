@@ -1,0 +1,64 @@
+appId: com.randomreel.app
+name: RandomReel visual smoke journey
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Active quests"
+    timeout: 30000
+- assertVisible: "RandomReel"
+- takeScreenshot: play
+- tapOn: "Journal"
+- assertVisible: "Your journal"
+- assertVisible: "XP earned"
+- takeScreenshot: journal-list
+- tapOn: "Gallery view"
+- assertVisible: "List view"
+- takeScreenshot: journal-gallery
+- tapOn: "Open Paint a watercolor"
+- assertVisible: "Quest complete"
+- takeScreenshot: journal-detail
+- tapOn: "Back to journal"
+- tapOn: "Character"
+- assertVisible: "Your adventurer"
+- takeScreenshot: character
+- tapOn: "Play"
+- scrollUntilVisible:
+    element: "Ready to start"
+    direction: DOWN
+- tapOn: "Ready to start"
+- assertVisible: "Optional reflection"
+- takeScreenshot: quest-before
+- tapOn: "Confirm reflection"
+- assertVisible: "Capture little moments of your adventure."
+- takeScreenshot: quest-during
+- scrollUntilVisible:
+    element: "Quest complete"
+    direction: DOWN
+- tapOn: "Quest complete"
+- assertVisible: "Independence"
+- takeScreenshot: assessment
+- tapOn: "(?i)^success$"
+- tapOn: "Medium"
+- tapOn: "(?i)^independent$"
+- takeScreenshot: assessment-selected
+- tapOn: "Continue"
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertVisible: "How did your adventure go?"
+- takeScreenshot: quest-after
+- pressKey: Back
+- extendedWaitUntil:
+    visible: "Active quests"
+    timeout: 10000
+- scrollUntilVisible:
+    element: ".*Roll for a quest"
+    direction: UP
+- tapOn: ".*Roll for a quest"
+- extendedWaitUntil:
+    visible: "Let's do it now!"
+    timeout: 25000
+- takeScreenshot: quest-offer
+- tapOn: "Maybe another time"
+- extendedWaitUntil:
+    visible: "Active quests"
+    timeout: 10000
