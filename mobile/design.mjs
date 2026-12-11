@@ -5,3 +5,6 @@ export const SPIN_DURATION=5850;
 export const LANDING_HOLD=850;
 export const swipeDirection=(dx,dy)=>Math.abs(dx)>=25&&Math.abs(dx)>Math.abs(dy)*1.3?(dx>0?1:-1):0;
 export function waveBars(samples=[]){return Array(WAVE_BARS).fill(0).concat(samples).slice(-WAVE_BARS).map(v=>Number.isFinite(v)?Math.max(0,Math.min(1,v)):0)}
+
+// Align the bottom of the focused writing box just above the resized viewport.
+export function writingScrollTarget({offset,fieldTop,fieldHeight,viewportTop,viewportHeight,gap=8}){return Math.max(0,offset+fieldTop+fieldHeight-(viewportTop+viewportHeight)+gap)}
