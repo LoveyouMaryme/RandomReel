@@ -30,10 +30,36 @@ name: RandomReel visual smoke journey
     direction: DOWN
 - tapOn: "Ready to start"
 - assertVisible: "Optional reflection"
+- assertVisible: "After locked"
 - takeScreenshot: quest-before
+- tapOn:
+    id: quest-writing
+- inputText: "My first reflection"
+- assertVisible: "My first reflection"
+- takeScreenshot: quest-before-keyboard
+- hideKeyboard
 - tapOn: "Confirm reflection"
 - assertVisible: "Capture little moments of your adventure."
 - takeScreenshot: quest-during
+- tapOn:
+    id: quest-tab-before
+- assertVisible: "Before reflection is locked"
+- assertVisible: "My first reflection"
+- assertNotVisible:
+    id: quest-writing
+- takeScreenshot: quest-before-locked
+- tapOn:
+    id: quest-tab-during
+- tapOn: "Write"
+- inputText: "A little memory"
+- assertVisible: "A little memory"
+- takeScreenshot: quest-during-keyboard
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Confirm reflection"
+    direction: DOWN
+- tapOn: "Confirm reflection"
+- assertVisible: "A little memory"
 - scrollUntilVisible:
     element: "Quest complete"
     direction: DOWN
@@ -49,6 +75,12 @@ name: RandomReel visual smoke journey
     timeout: 5000
 - assertVisible: "How did your adventure go?"
 - takeScreenshot: quest-after
+- tapOn:
+    id: quest-writing
+- inputText: "I learned something new"
+- assertVisible: "I learned something new"
+- takeScreenshot: quest-after-keyboard
+- hideKeyboard
 - pressKey: Back
 - extendedWaitUntil:
     visible: "Active quests"
