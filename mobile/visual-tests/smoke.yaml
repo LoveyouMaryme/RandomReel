@@ -47,7 +47,12 @@ name: RandomReel visual smoke journey
 - assertVisible: "My first reflection"
 - assertNotVisible:
     id: quest-writing
+- assertNotVisible: "Your reflection is saved."
 - takeScreenshot: quest-before-locked
+- tapOn: "Why is Before locked?"
+- assertVisible: "Why is it locked?"
+- takeScreenshot: quest-before-lock-info
+- tapOn: "Close explanation"
 - tapOn:
     id: quest-tab-during
 - tapOn: "Write"
@@ -144,3 +149,44 @@ name: RandomReel visual smoke journey
     element: "All quest slots filled"
     direction: DOWN
 - assertVisible: "All quest slots filled"
+
+# Abandonment preference is isolated to the disposable Sandbox save.
+- scrollUntilVisible:
+    element: "Ready to start"
+    direction: DOWN
+- tapOn:
+    text: "Ready to start"
+    index: 0
+- scrollUntilVisible:
+    element: "Abandon"
+    direction: DOWN
+- tapOn: "Abandon"
+- assertVisible: "Abandon quest?"
+- takeScreenshot: quest-abandon
+- tapOn:
+    id: abandon-skip
+- tapOn:
+    id: abandon-cancel
+- tapOn: "Abandon"
+- assertVisible: "Abandon quest?"
+- tapOn:
+    id: abandon-skip
+- tapOn:
+    id: abandon-confirm
+- extendedWaitUntil:
+    visible: "Active quests"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Ready to start"
+    direction: DOWN
+- tapOn:
+    text: "Ready to start"
+    index: 0
+- scrollUntilVisible:
+    element: "Abandon"
+    direction: DOWN
+- tapOn: "Abandon"
+- extendedWaitUntil:
+    visible: "Active quests"
+    timeout: 10000
+- assertNotVisible: "Abandon quest?"
