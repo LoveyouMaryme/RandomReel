@@ -42,6 +42,40 @@ name: RandomReel visual smoke journey
 - assertVisible: "Capture little moments of your adventure."
 - takeScreenshot: quest-during
 - tapOn:
+    id: quest-media-audio
+- scrollUntilVisible:
+    element: "Start recording"
+    direction: DOWN
+- assertVisible: "Tap to record"
+- assertNotVisible: "Stop recording"
+- takeScreenshot: quest-audio-idle
+- scrollUntilVisible:
+    element:
+      id: quest-media-video
+    direction: UP
+- tapOn:
+    id: quest-media-video
+- scrollUntilVisible:
+    element: "Open video camera"
+    direction: DOWN
+- assertVisible: "Tap to film"
+- takeScreenshot: quest-video-idle
+- scrollUntilVisible:
+    element:
+      id: quest-media-photo
+    direction: UP
+- tapOn:
+    id: quest-media-photo
+- scrollUntilVisible:
+    element: "Open photo camera"
+    direction: DOWN
+- assertVisible: "Tap to take a photo"
+- takeScreenshot: quest-photo-idle
+- scrollUntilVisible:
+    element:
+      id: quest-tab-before
+    direction: UP
+- tapOn:
     id: quest-tab-before
 - assertVisible: "Before reflection is locked"
 - assertVisible: "My first reflection"
