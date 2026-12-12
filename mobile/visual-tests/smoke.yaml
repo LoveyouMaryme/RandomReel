@@ -103,13 +103,44 @@ name: RandomReel visual smoke journey
     element: "Quest complete"
     direction: DOWN
 - tapOn: "Quest complete"
-- assertVisible: "Independence"
+- assertVisible: "How did it go?"
+- assertNotVisible:
+    id: assessment-continue
+- assertNotVisible: "Independence"
+- takeScreenshot: assessment-outcome
+- tapOn:
+    id: assessment-cancel
+- assertVisible: "Quest complete"
+- tapOn: "Quest complete"
+- tapOn:
+    id: assessment-outcome-success
+- extendedWaitUntil:
+    visible: "Independence"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 5000
 - takeScreenshot: assessment
-- tapOn: "(?i)^success$"
-- tapOn: "Medium"
-- tapOn: "(?i)^independent$"
+- tapOn:
+    id: assessment-difficulty-3
+- tapOn:
+    id: assessment-independence-independent
 - takeScreenshot: assessment-selected
-- tapOn: "Continue"
+- tapOn:
+    id: assessment-back
+- extendedWaitUntil:
+    visible: "How did it go?"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: assessment-outcome-success
+- extendedWaitUntil:
+    visible: "Independence"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: assessment-continue
 - waitForAnimationToEnd:
     timeout: 5000
 - assertVisible: "How did your adventure go?"
