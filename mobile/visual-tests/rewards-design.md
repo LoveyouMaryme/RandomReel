@@ -1,0 +1,36 @@
+# PR22: SideBloom rewards design
+
+## Approved design (planning only; implementation pending)
+
+Love selected reward layout **B** and the sliding milestone notification design on December 12, 2026. Record this decision while she is on her phone; do not implement or merge yet.
+
+### PR22: Rewards
+- One cream reward card: "Adventure complete!", large gold +XP, overall level and XP progress, then compact attribute rows. Use the existing SideBloom forest green, cream and gold palette.
+- Overall progress bar 12px high, full available width. Attribute progress bars 4px high, shorter inside compact rows with a circular icon at left, attribute name and level, XP progress caption and gold gain at right. Keep all bars gold with neutral beige tracks; text remains neutral.
+- Animate overall progress first, then each affected attribute in sequence with a chime. Use real earned values and existing level thresholds, including boundary crossings. No job/hobby XP bars or numerical gains on this card; "hobby" in the compact rows means the five attributes, not jobs.
+- Keep overall player level-up as the existing separate golden crown celebration. Preserve progression calculations, saved rewards, refusal recovery, and journal navigation.
+- Job/skill discoveries and actual level-ups appear as small top notifications instead of separate modal cards: NEW SKILL DISCOVERED, SKILL LEVEL UP, NEW JOB UNLOCKED, JOB LEVEL UP. Show the real name, level for level-ups, appropriate icon, neutral text, cream card, subtle gold accent. Slide down, chime, hold briefly, slide back up; queue multiple milestones sequentially. Respect audio and reduced-motion settings. Do not invent a skill level-up or alter mastery rules; verify the existing skill milestone model before implementation.
+
+### Shared visual rule for future PRs
+Use attribute colors **only for icons and their pastel icon containers**, including related skills/jobs. Keep XP bars, progress tracks, labels, numbers, surfaces and other elements neutral/gold as before. Do not recolor previously approved modules without explicit approval. Apply this rule when designing later Journal, Character, Inventory and other relevant modules.
+
+| Attribute | Icon background | Icon foreground |
+|---|---|---|
+| Social | #F1E0E5 | #A36C80 |
+| Physical | #F4E1D1 | #B47B4D |
+| Creativity | #E9E1F1 | #8971A5 |
+| Intellectual | #E0E9EE | #52788B |
+| Manual | #E0EBDD | #46754A |
+
+Use the related skill/job's established primary attribute where available. If the relationship is unavailable or ambiguous, confirm mapping or use a neutral icon; do not fabricate taxonomy associations. Suggested icon metaphors: people, movement, palette, mind, hand; retain existing approved icons when available.
+
+### Acceptance checklist
+- [ ] Combined reward card matches option B; overall bar visibly larger than secondary bars.
+- [ ] No job XP details; milestone notifications use shared icon colors only.
+- [ ] Multiple attributes and notifications display without overlap; real values and level crossings tested.
+- [ ] Existing overall crown, journal navigation, reward persistence and game calculations unchanged.
+- [ ] CI, Maestro reward flow/checkpoints, and actual Android device validation.
+- [ ] Play, Active Quest, Assessment and other approved screens unchanged.
+- [ ] Love approves the final implementation before squash merge.
+
+Planning document only. No runtime changes.
