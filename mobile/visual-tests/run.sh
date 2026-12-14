@@ -5,13 +5,14 @@ set -euo pipefail
 [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
 mkdir -p visual-results/maestro
 source mobile/visual-tests/emulator-health.sh
-trap 'adb logcat -d > visual-results/logcat.txt || true; adb shell dumpsys window windows > visual-results/final-windows.txt || true' EXIT
+trap 'adb logcat -d > visual-results/logcat.txt || true; adb shell dumpsys window > visual-results/final-windows.txt || true' EXIT
 
 # Wait for the framework and package manager, not only the boot-complete flag.
 boot_ready=false
 for i in $(seq 1 30); do
-  if [[ "$(adb shell getprop sys.boot_completed | tr -d '\\r')" == 1 ]] &&
-     [[ "$(adb shell getprop init.svc.bootanim | tr -d '\\r')" == stopped ]] &&
+  bootanim="$(adb shell getprop init.svc.bootanim | tr -d '\r')"
+  if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] &&
+     [[ "$bootanim" == stopped || -z "$bootanim" ]] &&
      adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | grep -q '/'; then
     boot_ready=true; break
   fi
@@ -32,7 +33,7 @@ ensure_foreground() {
   local focus stable=0 recovered=false
   adb shell am start -W -n com.randomreel.app/.MainActivity
   for i in $(seq 1 30); do
-    focus="$(adb shell dumpsys window windows | tr -d '\\r')"
+    focus="$(adb shell dumpsys window | tr -d '\r')"
     if launcher_anr_focus "$focus"; then
       [[ "$recovered" == false ]] || return 1
       recover_launcher "$focus"
@@ -92,7 +93,7 @@ if run_maestro "$PWD/visual-results/attempt-1"; then
 else
   first_status=$?
   adb logcat -d > visual-results/attempt-1/logcat.txt
-  adb shell dumpsys window windows > visual-results/attempt-1/windows.txt
+  adb shell dumpsys window > visual-results/attempt-1/windows.txt
   cp visual-results/attempt-1/junit.xml visual-results/junit.xml 2>/dev/null || true
   focus="$(cat visual-results/attempt-1/windows.txt)"
   if ! retryable_launcher_failure "$(cat visual-results/attempt-1/console.txt)" "$focus" "$(cat visual-results/attempt-1/logcat.txt)"; then

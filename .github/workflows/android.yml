@@ -95,7 +95,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           node --test mobile/visual-tests/prepare.test.mjs
-          bash -n mobile/visual-tests/run.sh mobile/visual-tests/emulator-health.sh mobile/visual-tests/emulator-health.test.sh
+          for script in mobile/visual-tests/{run,emulator-health,emulator-health.test}.sh; do bash -n "$script"; done
           bash mobile/visual-tests/emulator-health.test.sh
           node mobile/visual-tests/prepare.mjs
       - name: Enable KVM
