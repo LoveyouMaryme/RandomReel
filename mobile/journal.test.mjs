@@ -27,3 +27,5 @@ test('PR20 direction and media tool order match approved prototype',()=>{assert.
 import {ASSESSMENT_SLIDE_MS,OUTCOME_HOLD_MS,ASSESSMENT_TONES,assessmentReady} from './assessment-core.mjs';
 test('PR21 approved timing and ascending original bell tones',()=>{assert.equal(ASSESSMENT_SLIDE_MS,350);assert.equal(OUTCOME_HOLD_MS,180);assert.deepEqual(ASSESSMENT_TONES.map(t=>t.frequency),[523.25,659.25,783.99,1046.5]);assert.ok(ASSESSMENT_TONES.every((t,i)=>i===0||t.volume>ASSESSMENT_TONES[i-1].volume));assert.ok(ASSESSMENT_TONES[3].length>ASSESSMENT_TONES[2].length)});
 test('PR21 submission still requires all three valid selections',()=>{const values={outcome:'success',difficulty:3,independence:'independent'};assert.ok(assessmentReady(values));for(const key of Object.keys(values))assert.equal(assessmentReady({...values,[key]:null}),false);assert.equal(assessmentReady({...values,difficulty:6}),false);assert.equal(assessmentReady({...values,outcome:'unknown'}),false)});
+
+import './reward-core.test.mjs';
