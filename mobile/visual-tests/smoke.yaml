@@ -161,6 +161,8 @@ name: RandomReel visual smoke journey
     timeout: 15000
 - assertVisible:
     id: reward-overall-progress
+- assertVisible:
+    id: reward-refusal-wallet-before
 - extendedWaitUntil:
     visible: "120 / 500 XP"
     timeout: 15000
@@ -169,15 +171,13 @@ name: RandomReel visual smoke journey
       id: reward-refusal-wallet-restored
     timeout: 15000
 - assertNotVisible: "+1 ◇"
-- waitForAnimationToEnd:
-    timeout: 10000
+# The approved shimmer intentionally loops until the card closes.
+# Wait for the completed fill state, not for all motion to cease.
 - takeScreenshot: reward-summary
 - extendedWaitUntil:
     visible:
       id: reward-continue
     timeout: 20000
-- waitForAnimationToEnd:
-    timeout: 10000
 - tapOn:
     id: reward-continue
     retryTapIfNoChange: true

@@ -37,3 +37,7 @@ export function refusalWallet(before,after,complete=false){
  if(!recoveredRefusal(before)||!(after.balance>before.balance))return null;
  return {capacity:before.cap,filled:before.balance+(complete?1:0),recovered:complete?before.balance:null};
 }
+
+// Recovery animation timings from the approved prototype. The shimmer loops
+// only while the reward wallet is mounted; it never repeats sound or recovery.
+export const REFUSAL_ANIMATION=Object.freeze({fillMs:480,bounceUpMs:340,bounceDownMs:510,shimmerMs:2400,starDelays:Object.freeze([0,350,700])});
