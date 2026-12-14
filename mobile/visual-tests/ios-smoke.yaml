@@ -1,0 +1,142 @@
+appId: com.randomreel.app
+name: SideBloom iOS seeded smoke journey
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Active quests"
+    timeout: 30000
+- assertVisible: "SideBloom"
+- assertVisible: "Your everyday adventure"
+- assertVisible:
+    id: roll-quest
+- takeScreenshot: ios-play
+- tapOn: "Journal"
+- assertVisible: "Your journal"
+- assertVisible: "XP earned"
+- takeScreenshot: ios-journal
+- tapOn: "Gallery view"
+- assertVisible: "List view"
+- takeScreenshot: ios-journal-gallery
+- tapOn: "Open Paint a watercolor"
+- assertVisible: "Quest complete"
+- takeScreenshot: ios-journal-detail
+- tapOn: "Back to journal"
+- tapOn: "Character"
+- assertVisible: "Your adventurer"
+- takeScreenshot: ios-character
+- tapOn: "Play"
+- scrollUntilVisible:
+    element: "Ready to start"
+    direction: DOWN
+- tapOn: "Ready to start"
+- assertVisible: "Optional reflection"
+- assertVisible: "After locked"
+- takeScreenshot: ios-quest-before
+- tapOn:
+    id: quest-writing
+- inputText: "My first reflection"
+- assertVisible: "My first reflection"
+- takeScreenshot: ios-writing-keyboard
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Confirm reflection"
+    direction: DOWN
+- tapOn: "Confirm reflection"
+- extendedWaitUntil:
+    visible: "Capture little moments of your adventure."
+    timeout: 10000
+- takeScreenshot: ios-quest-during
+- scrollUntilVisible:
+    element: "Quest complete"
+    direction: DOWN
+- tapOn: "Quest complete"
+- assertVisible: "How did it go?"
+- takeScreenshot: ios-assessment-outcome
+- tapOn:
+    id: assessment-outcome-success
+- extendedWaitUntil:
+    visible: "Independence"
+    timeout: 5000
+- tapOn:
+    id: assessment-difficulty-3
+- tapOn:
+    id: assessment-independence-independent
+- takeScreenshot: ios-assessment
+- tapOn:
+    id: assessment-continue
+- extendedWaitUntil:
+    visible: "How did your adventure go?"
+    timeout: 10000
+- tapOn:
+    id: quest-writing
+- inputText: "I learned something new"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Confirm reflection"
+    direction: DOWN
+- tapOn: "Confirm reflection"
+- extendedWaitUntil:
+    visible:
+      id: reward-summary
+    timeout: 15000
+- assertVisible:
+    id: reward-overall-progress
+- extendedWaitUntil:
+    visible:
+      id: reward-refusal-wallet-restored
+    timeout: 15000
+- takeScreenshot: ios-reward-summary
+- extendedWaitUntil:
+    visible:
+      id: reward-continue
+    timeout: 20000
+- tapOn:
+    id: reward-continue
+- extendedWaitUntil:
+    visible:
+      id: reward-hobby-celebration
+    timeout: 15000
+- assertVisible: "HOBBY LEVEL UP"
+- assertVisible: "Manual"
+- assertVisible: "Level 3"
+- takeScreenshot: ios-hobby-level-up
+- tapOn:
+    id: reward-continue
+- extendedWaitUntil:
+    visible: "Back to journal"
+    timeout: 15000
+- tapOn: "Back to journal"
+- tapOn: "Play"
+- scrollUntilVisible:
+    element:
+      id: roll-quest
+    direction: UP
+- tapOn:
+    id: roll-quest
+- extendedWaitUntil:
+    visible:
+      id: offer-now
+    timeout: 25000
+- assertVisible:
+    id: offer-later
+- assertVisible:
+    id: offer-no
+- takeScreenshot: ios-quest-offer
+- tapOn:
+    id: offer-later
+- extendedWaitUntil:
+    visible: "Active quests"
+    timeout: 10000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Active quests"
+    timeout: 30000
+- tapOn: "Journal"
+- assertVisible: "Your journal"
+- scrollUntilVisible:
+    element: "Open Bake cinnamon rolls"
+    direction: DOWN
+- tapOn: "Open Bake cinnamon rolls"
+- assertVisible: "Quest complete"
+- takeScreenshot: ios-persisted-quest

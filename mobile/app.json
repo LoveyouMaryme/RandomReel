@@ -32,6 +32,9 @@
           "microphonePermission": "Record private quest reflections."
         }
       ]
-    ]
+    ],
+    "ios": {
+      "bundleIdentifier": "com.randomreel.app"
+    }
   }
 }

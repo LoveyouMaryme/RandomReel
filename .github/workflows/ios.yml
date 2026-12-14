@@ -1,0 +1,105 @@
+name: iOS simulator build
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_USE_PRECOMPILED_MODULES: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Select Xcode 26 toolchain
+        run: |
+          set -euo pipefail
+          xcode="$(python3 - <<'PY'
+          import glob, re
+          paths = glob.glob('/Applications/Xcode_26*.app')
+          paths = [p for p in paths if re.fullmatch(r'/Applications/Xcode_26(?:\.\d+)*\.app', p)]
+          if not paths:
+              raise SystemExit('No stable Xcode 26 installation found')
+          print(max(paths, key=lambda p: tuple(map(int, re.findall(r'\d+', p)))))
+          PY
+          )"
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -showsdks
+      - run: npm install
+      - name: Align Expo dependencies
+        run: npx expo install --fix
+      - name: Run mobile unit tests
+        run: node --test thumbnail.test.mjs sandbox.test.mjs journal.test.mjs reward-core.test.mjs reward-sound-core.test.mjs
+      - name: Inspect native module resolution
+        run: npx expo-modules-autolinking resolve --platform apple
+      - name: Generate iOS native project
+        run: npx expo prebuild --platform ios --no-install
+      - name: Install CocoaPods dependencies
+        working-directory: mobile/ios
+        run: pod install
+      - name: Compile unsigned standalone simulator app
+        run: |
+          set -euo pipefail
+          workspace="$(find ios -maxdepth 1 -name '*.xcworkspace' -type d -print)"
+          test -d "$workspace"
+          scheme="$(basename "$workspace" .xcworkspace)"
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sidebloom-ios" CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/sidebloom-xcode.log"
+      - name: Verify bundle and package simulator app
+        run: |
+          set -euo pipefail
+          products="$RUNNER_TEMP/sidebloom-ios/Build/Products/Release-iphonesimulator"
+          app="$(find "$products" -maxdepth 1 -type d -name '*.app' -print)"
+          test -d "$app"
+          test -s "$app/main.jsbundle"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist" | grep -Fx 'com.randomreel.app'
+          tar -czf "$RUNNER_TEMP/SideBloom-iOS-Simulator.tar.gz" -C "$products" "$(basename "$app")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SideBloom-iOS-Simulator
+          path: ${{ runner.temp }}/SideBloom-iOS-Simulator.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SideBloom-iOS-build-log
+          path: ${{ runner.temp }}/sidebloom-xcode.log
+          if-no-files-found: ignore
+      - name: Install pinned Maestro CLI
+        env:
+          MAESTRO_VERSION: 2.6.1
+        run: |
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "3440825f514f537c6a96bcf5de995780c2a4a7f83a43208fdc95d4f1fecfad3b  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/maestro-cli"
+          echo "$RUNNER_TEMP/maestro-cli/maestro/bin" >> "$GITHUB_PATH"
+      - name: Maestro iOS simulator smoke tests
+        working-directory: .
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: 'true'
+        run: |
+          bash -n mobile/visual-tests/ios-run.sh
+          bash mobile/visual-tests/ios-run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SideBloom-iOS-Visual-Review
+          path: ios-visual-results/
+          if-no-files-found: warn
+          retention-days: 14
