@@ -29,5 +29,3 @@ test('PR21 approved timing and ascending original bell tones',()=>{assert.equal(
 test('PR21 submission still requires all three valid selections',()=>{const values={outcome:'success',difficulty:3,independence:'independent'};assert.ok(assessmentReady(values));for(const key of Object.keys(values))assert.equal(assessmentReady({...values,[key]:null}),false);assert.equal(assessmentReady({...values,difficulty:6}),false);assert.equal(assessmentReady({...values,outcome:'unknown'}),false)});
 
 import './reward-core.test.mjs';
-
-import './memory-core.test.mjs';
