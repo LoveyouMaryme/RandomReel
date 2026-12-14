@@ -13,3 +13,8 @@ export function xpSegments(from,to){const result=[];let x=from;while(x<to){const
 export function attributeRows(before,after){return Object.entries(after.attributes||{}).filter(([k,v])=>v>(before.attributes?.[k]||0)).map(([k,to])=>({key:k,from:before.attributes?.[k]||0,to}))}
 export function rewardMilestones(before,after,quest){const p=quest?.mission?.progression||{},rows=[];for(const [kind,group,ids] of [['job','jobs',p.job_ids],['skill','mastery',p.skill_ids]]){for(const id of new Set(ids||[])){const prior=before[group]?.[id],next=after[group]?.[id];if(!next||!knownLabel(after,kind,id))continue;const title=labelName(after,kind,id),base={kind,id:String(id),title,icon:labelIcon(title,kind),attribute:p.primary_attribute||null};if(prior===undefined)rows.push({...base,event:'discovery'});else if(kind==='job'&&rewardLevel(next)>rewardLevel(prior))rows.push({...base,event:'level',level:rewardLevel(next)});}}return rows}
 export function recoveredRefusal(before){return before.progress===2&&before.balance<before.cap}
+
+// Hobby levels are attribute XP levels, not skill mastery. Compute from the
+// actual pre/post reward snapshots, separately from persisted discoveries.
+export function hobbyMilestones(before,after){return attributeRows(before,after).filter(row=>ATTRIBUTE_PALETTE[row.key]&&rewardLevel(row.to)>rewardLevel(row.from)).map(row=>{const p=iconPalette(row.key);return {kind:'hobby',id:row.key,title:p[2],icon:p[3],attribute:row.key,event:'level',level:rewardLevel(row.to)}})}
+export function notificationQueue(before,after,quest){return [...hobbyMilestones(before,after),...(quest?.discoveries??rewardMilestones(before,after,quest))]}

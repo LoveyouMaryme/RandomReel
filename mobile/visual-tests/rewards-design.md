@@ -11,6 +11,8 @@ Love selected reward layout **B** and the sliding milestone notification design 
 - Keep overall player level-up as the existing separate golden crown celebration. Preserve progression calculations, saved rewards, refusal recovery, and journal navigation.
 - Job/skill discoveries and actual level-ups appear as small top notifications instead of separate modal cards: NEW SKILL DISCOVERED, SKILL LEVEL UP, NEW JOB UNLOCKED, JOB LEVEL UP. Show the real name, level for level-ups, appropriate icon, neutral text, cream card, subtle gold accent. Slide down, chime, hold briefly, slide back up; queue multiple milestones sequentially. Respect audio and reduced-motion settings. Do not invent a skill level-up or alter mastery rules; verify the existing skill milestone model before implementation.
 
+- Hobby (attribute) level-ups also use the queued top notification: HOBBY LEVEL UP, e.g. Creativity · Level 3. Detect actual threshold crossings from before/after XP; use matching pastel icon and existing level-up chime. Do not change XP, skill mastery, persisted job/skill discoveries, or overall crown flow. One notification per affected hobby, showing the attained level. Continue unlocks after the queue completes.
+
 ### Shared visual rule for future PRs
 Use attribute colors **only for icons and their pastel icon containers**, including related skills/jobs. Keep XP bars, progress tracks, labels, numbers, surfaces and other elements neutral/gold as before. Do not recolor previously approved modules without explicit approval. Apply this rule when designing later Journal, Character, Inventory and other relevant modules.
 

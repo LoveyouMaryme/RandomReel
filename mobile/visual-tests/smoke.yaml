@@ -161,6 +161,15 @@ name: RandomReel visual smoke journey
     timeout: 15000
 - takeScreenshot: reward-summary
 - extendedWaitUntil:
+    visible: "HOBBY LEVEL UP"
+    timeout: 15000
+- assertVisible: "Manual · Level 3"
+- takeScreenshot: reward-hobby-level-up
+- extendedWaitUntil:
+    notVisible:
+      id: reward-notification
+    timeout: 15000
+- extendedWaitUntil:
     visible:
       id: reward-continue
     timeout: 20000
