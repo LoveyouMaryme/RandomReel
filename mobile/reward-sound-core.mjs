@@ -16,7 +16,6 @@ export const REWARD_SOUNDS=Object.freeze({
  'reward-hobby-fill':fill(XP_SOUND_TIMING.hobbyMs,.68),
  'reward-overall-finish':finish(1),
  'reward-hobby-finish':finish(.68),
- 'reward-check':[voice(690,0,.15,.09,420)],
  'reward-refill':[voice(1046.5,0,.35,.075),voice(1568,.065,.35,.075),voice(2093,.13,.35,.075)],
  'reward-discovery':[voice(659.25,0,.33,.05),voice(987.77,.14,.36,.06),voice(1318.51,.28,.37,.06)],
  'reward-job-level':[voice(523.25,0,.36,.045),voice(783.99,.12,.4,.05),voice(1046.5,.26,.42,.065)],
