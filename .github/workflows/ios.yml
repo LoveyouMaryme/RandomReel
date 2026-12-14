@@ -12,7 +12,7 @@ permissions:
 jobs:
   simulator:
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: mobile
@@ -23,6 +23,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
       - name: Select Xcode 26 toolchain
         run: |
           set -euo pipefail
@@ -77,3 +81,25 @@ jobs:
           name: SideBloom-iOS-build-log
           path: ${{ runner.temp }}/sidebloom-xcode.log
           if-no-files-found: ignore
+      - name: Install pinned Maestro CLI
+        env:
+          MAESTRO_VERSION: 2.6.1
+        run: |
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "3440825f514f537c6a96bcf5de995780c2a4a7f83a43208fdc95d4f1fecfad3b  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/maestro-cli"
+          echo "$RUNNER_TEMP/maestro-cli/maestro/bin" >> "$GITHUB_PATH"
+      - name: Maestro iOS simulator smoke tests
+        working-directory: .
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: 'true'
+        run: |
+          bash -n mobile/visual-tests/ios-run.sh
+          bash mobile/visual-tests/ios-run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SideBloom-iOS-Visual-Review
+          path: ios-visual-results/
+          if-no-files-found: warn
+          retention-days: 14
