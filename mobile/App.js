@@ -10,7 +10,7 @@ import Rewards from './rewards';
 import Assessment from './assessment';
 import JournalDetail from './journal-detail';
 import {ImportMemoryButton,MemoryGroups} from './memory-gallery';
-import {STAGE_NAMES,STAGE_ICONS,appendMemories,moveMemory,removeMemory} from './memory-core.mjs';
+import {STAGE_NAMES,STAGE_ICONS,appendMemories,moveMemory,removeMemory,captionMemory} from './memory-core.mjs';
 import {SPIN_DURATION,LANDING_HOLD,swipeDirection,writingScrollTarget,ROULETTE_CARD_COUNT,ROULETTE_WINNER_STYLE,rouletteProgress,rouletteEndpoints,rouletteOffset,PLAY_CARD_PITCH,PLAY_BUMP,PLAY_DECISIONS} from './design.mjs';
 import GoldParticles from './gold-particles';
 import {Wordmark,Ornament,DiceButton,PlayMeta,OfferChoices} from './play-visual';
@@ -52,7 +52,7 @@ function Quest({q,change,mode,onBusy,onComplete,onMemory,onEditorFocus}) {
  const locked=beforeLocked(q),drafts=useRef({});
  const editMemories=fn=>change(s=>{const target=s.active.find(a=>a.id===q.id);if(!target||!beforeLocked(target))throw Error('Quest is not started');fn(target)});
  const importButton=<ImportMemoryButton q={q} mode={mode} onBusy={mediaLock} onAdd={items=>editMemories(t=>appendMemories(t,items))} disabled={mediaBusy}/>;
- const memoryGallery=<MemoryGroups q={q} onMove={(id,n)=>editMemories(t=>moveMemory(t,id,n))} onRemove={id=>editMemories(t=>removeMemory(t,id))}/>;
+ const memoryGallery=<MemoryGroups q={q} onMove={(id,n)=>editMemories(t=>moveMemory(t,id,n))} onRemove={id=>editMemories(t=>removeMemory(t,id))} onCaption={(id,value)=>editMemories(t=>captionMemory(t,id,value))}/>;
  const [slide,SL]=useState(null),[reduced,RM]=useState(false),[tabWidth,TW]=useState(0),[bodyWidth,BW]=useState(0);
  const slideProgress=useRef(new Animated.Value(1)).current,underline=useRef(new Animated.Value(QUEST_STAGES.indexOf(stage))).current,slideLock=useRef(false);
  const [infoOpen,IO]=useState(false),[abandonOpen,AO]=useState(false),[skipChecked,SC]=useState(false),[skipAbandon,SA]=useState(null),[abandoning,AB]=useState(false);

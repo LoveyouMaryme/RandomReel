@@ -15,3 +15,5 @@ export function galleryLayout(items){const count=items.length;const hero=count==
 export function savedDate(value){if(!value)return null;const date=new Date(value);return Number.isFinite(date.getTime())?date.toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):null}
 export const makeMemoryId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 export function reflectionMemory(value,at=new Date().toISOString()){return {id:makeMemoryId(),kind:typeof value==='string'?'text':value.kind,value,uri:value?.uri,durationMillis:value?.durationMillis,at}}
+
+export function captionMemory(q,id,caption){q.memory_timeline=memoryItems(q).map(m=>m.id===id?{...m,caption:String(caption).trim()}:m)}

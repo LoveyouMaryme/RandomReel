@@ -28,6 +28,28 @@ name: RandomReel visual smoke journey
     id: journal-tab-growth
 - assertVisible: "Your growth"
 - takeScreenshot: journal-growth
+- tapOn:
+    id: journal-tab-memories
+- scrollUntilVisible:
+    element: "Add a little memory"
+    direction: DOWN
+- tapOn: "Add a little memory"
+- tapOn:
+    id: quest-writing
+- inputText: "Added after completion"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Save memory"
+    direction: DOWN
+- tapOn: "Save memory"
+- scrollUntilVisible:
+    element: "Added after completion"
+    direction: UP
+- assertVisible: "Added after completion"
+- takeScreenshot: journal-memory-added
+- scrollUntilVisible:
+    element: "Back to journal"
+    direction: UP
 - tapOn: "Back to journal"
 - tapOn: "Character"
 - assertVisible: "Your adventurer"
