@@ -39,7 +39,7 @@ jobs:
           }
           JS
       - name: Verify thumbnail retrieval logic
-        run: node --test thumbnail.test.mjs sandbox.test.mjs journal.test.mjs
+        run: node --test thumbnail.test.mjs sandbox.test.mjs journal.test.mjs reward-core.test.mjs reward-sound-core.test.mjs
       - name: Inspect Expo native module resolution
         run: npx expo-modules-autolinking resolve --platform android
       - run: npx expo prebuild --platform android --no-install
@@ -95,6 +95,8 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           node --test mobile/visual-tests/prepare.test.mjs
+          for script in mobile/visual-tests/{run,emulator-health,emulator-health.test}.sh; do bash -n "$script"; done
+          bash mobile/visual-tests/emulator-health.test.sh
           node mobile/visual-tests/prepare.mjs
       - name: Enable KVM
         run: |
