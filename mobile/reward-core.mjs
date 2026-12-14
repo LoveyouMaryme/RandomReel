@@ -30,3 +30,10 @@ export function rewardProgress(from,value,l=rewardLevel(value)){
  const existing=Math.min(total,Math.max(0,Math.min(span,from-low)));
  return {current:total,required:span,existing:existing/span,earned:(total-existing)/span};
 }
+
+// Show the recovery wallet only for an actual three-adventure refill.
+// A concurrent capacity increase is presented by the separate slot celebration.
+export function refusalWallet(before,after,complete=false){
+ if(!recoveredRefusal(before)||!(after.balance>before.balance))return null;
+ return {capacity:before.cap,filled:before.balance+(complete?1:0),recovered:complete?before.balance:null};
+}

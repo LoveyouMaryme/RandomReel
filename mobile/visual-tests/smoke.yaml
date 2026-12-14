@@ -164,6 +164,13 @@ name: RandomReel visual smoke journey
 - extendedWaitUntil:
     visible: "120 / 500 XP"
     timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: reward-refusal-wallet-restored
+    timeout: 15000
+- assertNotVisible: "+1 ◇"
+- waitForAnimationToEnd:
+    timeout: 10000
 - takeScreenshot: reward-summary
 - extendedWaitUntil:
     visible:

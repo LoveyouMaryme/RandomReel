@@ -16,7 +16,7 @@ Love selected reward layout **B** and the sliding milestone notification design 
 ### Device-review revisions
 - Overall level label left of 12px bar, small right-aligned XP below; no next-level label. All reward counters use current-level progress and capacity (e.g. 180 / 300 XP at Level 2 with lifetime XP 280). No progression changes.
 - Existing XP muted gold #B49458; earned portion lighter gold #EBD18B; remaining neutral #E2DBCE. At a threshold fill to the boundary, reset to new level, then show earned remainder only.
-- Refusal recovery visible as +1 ◇ only, with small pop and delicate chime, no vibration; accessible explanation retained.
+- Refusal recovery (approved revision): show a small top-right wallet only when a refusal point is actually restored. Existing points are muted gold diamonds, empty points gold outlines, recovered point lighter gold with a small bounce and sparkle when XP finishes. No visible text or numbers, no separate row or notification. Keep the delicate recovery chime without vibration, real wallet capacity, accessible balance and recovery announcement, reduced-motion support. Capacity increases retain the separate slot celebration.
 - Reward-only sounds: soft overall fill, quieter hobby fill, no vibration for either. Confirmation short pop + one light haptic. Hobby full-page crescendo ~1.25s + gentle pulse; player crown crescendo ~1.95s + stronger celebration; discovery/job level banners soft chime without vibration. Sound/vibration switches respected. Keep earlier Play/Assessment sounds unchanged. Sound descriptors adjustable; device review required.
 - Keep current player/slot then hobby celebration order if both earned; no automatic merge.
 
