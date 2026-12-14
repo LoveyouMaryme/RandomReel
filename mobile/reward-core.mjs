@@ -17,4 +17,7 @@ export function recoveredRefusal(before){return before.progress===2&&before.bala
 // Hobby levels are attribute XP levels, not skill mastery. Compute from the
 // actual pre/post reward snapshots, separately from persisted discoveries.
 export function hobbyMilestones(before,after){return attributeRows(before,after).filter(row=>ATTRIBUTE_PALETTE[row.key]&&rewardLevel(row.to)>rewardLevel(row.from)).map(row=>{const p=iconPalette(row.key);return {kind:'hobby',id:row.key,title:p[2],icon:p[3],attribute:row.key,event:'level',level:rewardLevel(row.to)}})}
-export function notificationQueue(before,after,quest){return [...hobbyMilestones(before,after),...(quest?.discoveries??rewardMilestones(before,after,quest))]}
+export function notificationQueue(before,after,quest){return (quest?.discoveries??rewardMilestones(before,after,quest)).filter(item=>item.kind==='job'||item.kind==='skill')}
+
+// Keep major celebrations separate from lightweight discovery notifications.
+export function rewardPresentation(before,after,quest){return {hobbies:hobbyMilestones(before,after),notifications:notificationQueue(before,after,quest)}}
