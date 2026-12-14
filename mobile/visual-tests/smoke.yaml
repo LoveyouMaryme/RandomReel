@@ -161,8 +161,10 @@ name: RandomReel visual smoke journey
     timeout: 15000
 - assertVisible:
     id: reward-overall-progress
+# The wallet may finish while Maestro waits for the confirmation tap to settle.
+# Assert presence in any valid phase, then require the final restored state.
 - assertVisible:
-    id: reward-refusal-wallet-before
+    id: 'reward-refusal-wallet-(before|restoring|restored)'
 - extendedWaitUntil:
     visible: "120 / 500 XP"
     timeout: 15000

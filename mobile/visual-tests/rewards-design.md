@@ -33,6 +33,9 @@ Use attribute colors **only for icons and their pastel icon containers**, includ
 
 Use the related skill/job's established primary attribute where available. If the relationship is unavailable or ambiguous, confirm mapping or use a neutral icon; do not fabricate taxonomy associations. Suggested icon metaphors: people, movement, palette, mind, hand; retain existing approved icons when available.
 
+### Wallet test stability
+- The Android smoke test accepts the wallet in any valid phase on arrival, then requires the final restored state. Maestro's tap can settle after the brief initial empty state, especially with emulator animations disabled. Pure reward tests still check the initial empty and recovered balance; no visual baseline or app animation is changed.
+
 ### Emulator reliability
 - Wait for boot animation and package manager readiness, allow a 10s settling period, and require three consecutive foreground checks. Recover only from an explicitly focused Pixel Launcher ANR. Retry Maestro once only if the initial Active quests assertion failed, the launcher ANR is still focused, and no SideBloom ANR, app process crash, or bundle-load error is in the attempt logs. Preserve both attempts and preflight logs; never suppress app failures or change approved visual assertions.
 
