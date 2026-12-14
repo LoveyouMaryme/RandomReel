@@ -32,4 +32,4 @@ const assessmentVoice=(index)=>{const {frequency,volume,length}=ASSESSMENT_TONES
 export const assessOutcomeSource=assessmentVoice(0),assessDifficultySource=assessmentVoice(1),assessIndependenceSource=assessmentVoice(2),assessConfirmSource=assessmentVoice(3);
 
 // Versioned reward-only WAVs. Existing approved sounds are untouched.
-export const rewardSources=Object.fromEntries(Object.entries(REWARD_SOUNDS).map(([key,notes])=>[key,playVoice('reward-v1-'+key,notes,1.5)]));
+export const rewardSources=Object.fromEntries(Object.entries(REWARD_SOUNDS).map(([key,notes])=>[key,playVoice('reward-v2-'+key,notes,1.5)]));
