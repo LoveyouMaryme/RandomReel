@@ -21,3 +21,12 @@ export function notificationQueue(before,after,quest){return (quest?.discoveries
 
 // Keep major celebrations separate from lightweight discovery notifications.
 export function rewardPresentation(before,after,quest){return {hobbies:hobbyMilestones(before,after),notifications:notificationQueue(before,after,quest)}}
+
+// Level-local labels and two-tone reward bar share the same boundaries.
+// On rollover, only earned XP that belongs to the new level is shown.
+export function rewardProgress(from,value,l=rewardLevel(value)){
+ const low=(l-1)**2*100,high=l*l*100,span=high-low;
+ const total=Math.max(0,Math.min(span,value-low));
+ const existing=Math.min(total,Math.max(0,Math.min(span,from-low)));
+ return {current:total,required:span,existing:existing/span,earned:(total-existing)/span};
+}

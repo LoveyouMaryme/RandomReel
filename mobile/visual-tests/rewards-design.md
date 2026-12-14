@@ -1,8 +1,8 @@
 # PR22: SideBloom rewards design
 
-## Approved design (planning only; implementation pending)
+## Approved design and device-review revisions
 
-Love selected reward layout **B** and the sliding milestone notification design on December 12, 2026. Record this decision while she is on her phone; do not implement or merge yet.
+Love selected reward layout **B** and the sliding milestone notification design on December 12, 2026. Implementation authorized after design review. Sound tuning remains provisional pending device feedback; do not merge before approval.
 
 ### PR22: Rewards
 - One cream reward card: "Adventure complete!", large gold +XP, overall level and XP progress, then compact attribute rows. Use the existing SideBloom forest green, cream and gold palette.
@@ -11,7 +11,14 @@ Love selected reward layout **B** and the sliding milestone notification design 
 - Keep overall player level-up as the existing separate golden crown celebration. Preserve progression calculations, saved rewards, refusal recovery, and journal navigation.
 - Job/skill discoveries and actual level-ups appear as small top notifications instead of separate modal cards: NEW SKILL DISCOVERED, SKILL LEVEL UP, NEW JOB UNLOCKED, JOB LEVEL UP. Show the real name, level for level-ups, appropriate icon, neutral text, cream card, subtle gold accent. Slide down, chime, hold briefly, slide back up; queue multiple milestones sequentially. Respect audio and reduced-motion settings. Do not invent a skill level-up or alter mastery rules; verify the existing skill milestone model before implementation.
 
-- Hobby (attribute) level-ups use a dedicated full-screen celebration, not a banner, as approved by Love. Reuse the dark forest/gold player-level celebration, spinning large pastel attribute icon instead of crown, gold particles and level-up chime, HOBBY LEVEL UP, hobby name, attained level and checkmark. One screen per changed hobby after the summary and any player/slot celebration; skills/jobs retain the queued sliding banners on the summary. Detect actual threshold crossings from before/after XP. Preserve XP, skill mastery, persisted job/skill discoveries, overall crown flow and reduced-motion handling. No duplicate hobby banner.
+- Hobby (attribute) level-ups use a dedicated full-screen celebration, not a banner, as approved by Love. Reuse the dark forest/gold player-level celebration, spinning large pastel attribute icon instead of crown, gold particles and smaller hobby crescendo, HOBBY LEVEL UP, hobby name, attained level and checkmark. One screen per changed hobby after the summary and any player/slot celebration; skills/jobs retain the queued sliding banners on the summary. Detect actual threshold crossings from before/after XP. Preserve XP, skill mastery, persisted job/skill discoveries, overall crown flow and reduced-motion handling. No duplicate hobby banner.
+
+### Device-review revisions
+- Overall level label left of 12px bar, small right-aligned XP below; no next-level label. All reward counters use current-level progress and capacity (e.g. 180 / 300 XP at Level 2 with lifetime XP 280). No progression changes.
+- Existing XP muted gold #B49458; earned portion lighter gold #EBD18B; remaining neutral #E2DBCE. At a threshold fill to the boundary, reset to new level, then show earned remainder only.
+- Refusal recovery visible as +1 ◇ only, with small pop and delicate chime, no vibration; accessible explanation retained.
+- Reward-only sounds: soft overall fill, quieter hobby fill, no vibration for either. Confirmation short pop + one light haptic. Hobby full-page crescendo ~1.25s + gentle pulse; player crown crescendo ~1.95s + stronger celebration; discovery/job level banners soft chime without vibration. Sound/vibration switches respected. Keep earlier Play/Assessment sounds unchanged. Sound descriptors adjustable; device review required.
+- Keep current player/slot then hobby celebration order if both earned; no automatic merge.
 
 ### Shared visual rule for future PRs
 Use attribute colors **only for icons and their pastel icon containers**, including related skills/jobs. Keep XP bars, progress tracks, labels, numbers, surfaces and other elements neutral/gold as before. Do not recolor previously approved modules without explicit approval. Apply this rule when designing later Journal, Character, Inventory and other relevant modules.
@@ -35,4 +42,4 @@ Use the related skill/job's established primary attribute where available. If th
 - [ ] Play, Active Quest, Assessment and other approved screens unchanged.
 - [ ] Love approves the final implementation before squash merge.
 
-Planning document only. No runtime changes.
+Implementation remains a draft pending CI, Android and Love's approval.

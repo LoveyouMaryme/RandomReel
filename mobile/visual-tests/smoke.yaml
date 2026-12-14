@@ -159,6 +159,11 @@ name: RandomReel visual smoke journey
     visible:
       id: reward-summary
     timeout: 15000
+- assertVisible:
+    id: reward-overall-progress
+- extendedWaitUntil:
+    visible: "120 / 500 XP"
+    timeout: 15000
 - takeScreenshot: reward-summary
 - extendedWaitUntil:
     visible:
