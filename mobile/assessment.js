@@ -52,3 +52,5 @@ export default function Assessment({initial,onSave,onDone,onCancel,onSound,reduc
  </Animated.View></Animated.View>
  </Animated.View></Animated.View></Modal>
 }
+
+export function AssessmentBadge({group,value}){const g=groups[group],i=g?.values.indexOf(value)??-1;if(i<0)return null;return <Pressable accessibilityRole="button" accessibilityLabel={group+': '+label(value)} onPress={()=>require('react-native').Alert.alert(group[0].toUpperCase()+group.slice(1),label(value))} style={{width:56,height:56,borderRadius:14,alignItems:'center',justifyContent:'center',backgroundColor:g.bg[i]}}><ChoiceIcon v={value} color={g.fg[i]} large/></Pressable>}

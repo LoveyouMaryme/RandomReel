@@ -1,0 +1,15 @@
+import {knownLabel,labelName,labelIcon} from './taxonomy-labels.mjs';
+export const ATTRIBUTE_PALETTE=Object.freeze({
+ social:['#F1E0E5','#A36C80','Social','people-outline'],
+ physical:['#F4E1D1','#B47B4D','Physical','fitness-outline'],
+ creative:['#E9E1F1','#8971A5','Creativity','color-palette-outline'],
+ intellectual:['#E0E9EE','#52788B','Intellectual','bulb-outline'],
+ manual:['#E0EBDD','#46754A','Manual','hand-left-outline']
+});
+export const iconPalette=key=>ATTRIBUTE_PALETTE[key]||['#EAE2D8','#465744','Unknown','sparkles-outline'];
+export const rewardLevel=x=>1+Math.floor(Math.sqrt(Math.floor(Math.max(0,x)/100)));
+export function xpBand(x,l=rewardLevel(x)){const low=(l-1)**2*100,high=l*l*100;return {l,high,f:Math.max(0,Math.min(1,(x-low)/(high-low)))}}
+export function xpSegments(from,to){const result=[];let x=from;while(x<to){const l=rewardLevel(x),end=Math.min(to,l*l*100);result.push({from:x,to:end,l});x=end}return result.length?result:[{from,to,l:rewardLevel(from)}]}
+export function attributeRows(before,after){return Object.entries(after.attributes||{}).filter(([k,v])=>v>(before.attributes?.[k]||0)).map(([k,to])=>({key:k,from:before.attributes?.[k]||0,to}))}
+export function rewardMilestones(before,after,quest){const p=quest?.mission?.progression||{},rows=[];for(const [kind,group,ids] of [['job','jobs',p.job_ids],['skill','mastery',p.skill_ids]]){for(const id of new Set(ids||[])){const prior=before[group]?.[id],next=after[group]?.[id];if(!next||!knownLabel(after,kind,id))continue;const title=labelName(after,kind,id),base={kind,id:String(id),title,icon:labelIcon(title,kind),attribute:p.primary_attribute||null};if(prior===undefined)rows.push({...base,event:'discovery'});else if(kind==='job'&&rewardLevel(next)>rewardLevel(prior))rows.push({...base,event:'level',level:rewardLevel(next)});}}return rows}
+export function recoveredRefusal(before){return before.progress===2&&before.balance<before.cap}
