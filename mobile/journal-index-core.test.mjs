@@ -36,3 +36,24 @@ test('only actual recorded milestones appear, including future player/hobby cros
  assert.equal(entryMilestones(q).length,3);assert.equal(entryMilestones(q,'creative').length,1);
  assert.deepEqual(entryMilestones({xp:900}),[]);
 });
+
+import {journalArchive,journalDays,memoryPreview} from './journal-index-core.mjs';
+test('current month is always marked current, earlier months and years are archived without current year wrapper',()=>{
+ const rows=[q(1,'Current','creative','2026-12-14T13:00:00'),q(2,'Earlier','manual','2026-11-02T12:00:00'),q(3,'Last year','creative','2025-12-03T12:00:00'),q(4,'Earlier last year','physical','2025-10-03T12:00:00'),q(5,'Unknown','manual')];
+ const a=journalArchive(journalSections(rows),new Date(2026,11,14));
+ assert.deepEqual(a.map(n=>n.key),['2026-12','2026-11','2025','undated']);
+ assert.equal(a[0].current,true);assert.equal(a[1].current,false);assert.deepEqual(a[2].months.map(m=>m.key),['2025-12','2025-10']);
+ const next=journalArchive(journalSections(rows),new Date(2027,0,1));assert.equal(next[0].kind,'year');assert.equal(next[0].key,'2026');
+});
+test('same-day entries are grouped and real times kept, date-only values have no fabricated hour',()=>{
+ const rows=[q(1,'Morning','creative','2026-12-14T09:20:00'),q(2,'Evening','manual','2026-12-14T17:42:00'),q(3,'Earlier','creative','2026-12-12T12:00:00'),q(4,'Date only','physical','2026-12-13')];
+ const days=journalDays(journalSections(rows)[0].entries);
+ assert.deepEqual(days[0].entries.map(e=>e.q.id),[2,1]);assert.deepEqual(days[0].entries.map(e=>e.time),['17:42','09:20']);
+ assert.equal(days.flatMap(d=>d.entries).find(e=>e.q.id===4).time,'');
+});
+test('feed previews are limited to three memories, preserve chosen memory cover and count overflow',()=>{
+ const q={memory_timeline:[{id:'note',kind:'text',value:'A note'},photo('one'),photo('two'),photo('three'),{id:'audio',kind:'audio',uri:'file:///a.m4a'}],cover_uri:'file:///three.jpg'};
+ const p=memoryPreview(q);assert.deepEqual(p.items.map(m=>m.id),['three','note','one']);assert.equal(p.overflow,2);assert.equal(p.count,5);
+ assert.equal(memoryPreview({}).items.length,0);assert.equal(memoryPreview({photos:[{uri:'file:///a.jpg'}]}).items.length,1);
+ assert.equal(memoryPreview(q,9).items.length,3);
+});

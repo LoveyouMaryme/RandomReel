@@ -29,7 +29,34 @@ export function journalSections(history,{hobby='All',search='',contribution=null
     const d=Number.isFinite(ts)?new Date(ts):null;
     const key=d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'):'undated';
     if(!groups.has(key))groups.set(key,{key,title:d?d.toLocaleDateString(undefined,{month:'long',year:'numeric'}):'Undated adventures',entries:[]});
-    groups.get(key).entries.push({q,day:d?String(d.getDate()).padStart(2,'0'):'',month:d?d.toLocaleDateString(undefined,{month:'short'}):'',milestones:entryMilestones(q,hobby)});
+    groups.get(key).entries.push({q,day:d?String(d.getDate()).padStart(2,'0'):'',month:d?d.toLocaleDateString(undefined,{month:'short'}):'',dateKey:d?key+'-'+String(d.getDate()).padStart(2,'0'):'undated',weekday:d?d.toLocaleDateString(undefined,{weekday:'short'}):'',time:d&&typeof q.finished_at==='string'&&/T\d{2}:\d{2}/.test(q.finished_at)?d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',hour12:false}):'',milestones:entryMilestones(q,hobby)});
   }
   return [...groups.values()];
+}
+
+export const localMonthKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+export function journalArchive(sections,now=new Date()){
+ const current=localMonthKey(now),year=String(now.getFullYear()),out=[],years=new Map();
+ for(const section of sections){
+  const item={...section,kind:'month',current:section.key===current};
+  const y=section.key.slice(0,4);
+  if(section.key==='undated'||y===year){out.push(item);continue}
+  if(!years.has(y)){const node={kind:'year',key:y,title:y,months:[]};years.set(y,node);out.push(node)}
+  years.get(y).months.push(item);
+ }
+ return out;
+}
+export function journalDays(entries){
+ const days=new Map();
+ for(const e of entries){if(!days.has(e.dateKey))days.set(e.dateKey,{key:e.dateKey,day:e.day,weekday:e.weekday,entries:[]});days.get(e.dateKey).entries.push(e)}
+ return [...days.values()];
+}
+export function memoryPreview(q,limit=3){
+ const items=memoryItems(q).filter(m=>['photo','video','text','audio'].includes(m.kind));
+ const preferred=items.find(m=>m.kind==='photo'&&m.uri===q.cover_uri);
+ const ordered=preferred?[preferred,...items.filter(m=>m!==preferred)]:items;
+ // Prefer a photo as hero (or a video if no photo); preserve order for remaining memories.
+ const hero=preferred||ordered.find(m=>m.kind==='photo')||ordered.find(m=>m.kind==='video')||ordered[0];
+ const chosen=hero?[hero,...ordered.filter(m=>m!==hero)].slice(0,Math.max(0,Math.min(3,limit))):[];
+ return {items:chosen,overflow:items.length-chosen.length,count:items.length};
 }
