@@ -20,9 +20,13 @@ name: RandomReel visual smoke journey
     id: journal-filter-toggle
 - tapOn:
     id: journal-hobby-manual
+- tapOn:
+    id: journal-filter-toggle
 - scrollUntilVisible:
     element: "No matching memories"
     direction: DOWN
+- tapOn:
+    id: journal-filter-toggle
 - tapOn:
     id: journal-hobby-creative
 - tapOn:

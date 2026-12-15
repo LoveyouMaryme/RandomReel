@@ -57,3 +57,5 @@ test('feed previews are limited to three memories, preserve chosen memory cover 
  assert.equal(memoryPreview({}).items.length,0);assert.equal(memoryPreview({photos:[{uri:'file:///a.jpg'}]}).items.length,1);
  assert.equal(memoryPreview(q,9).items.length,3);
 });
+
+test('separate chosen cover keeps two memory previews and correct remaining count',()=>{const q={cover_uri:'file:///cover.jpg',memory_timeline:[photo('one'),photo('two'),photo('three')]};const p=memoryPreview(q);assert.equal(p.items.length,3);assert.equal(p.items[0].customCover,true);assert.equal(p.overflow,1);assert.equal(p.count,3)});

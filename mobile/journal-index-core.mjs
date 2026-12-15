@@ -23,7 +23,7 @@ export function milestoneTitle(m){
 }
 export function journalSections(history,{hobby='All',search='',contribution=null}={}){
   const query=search.trim().toLocaleLowerCase(),groups=new Map();
-  const date=q=>q.finished_at?Date.parse(q.finished_at):NaN;
+  const date=q=>{const value=q.finished_at;if(!value)return NaN;if(typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value))return Date.parse(value+'T00:00:00');return Date.parse(value)};
   const entries=history.map((q,i)=>({q,i,ts:date(q)})).filter(({q})=>q.outcome!=='abandoned'&&(hobby==='All'||journalHobby(q)===hobby)&&(!contribution||Number(q.gains?.[contribution.group]?.[contribution.key])>0)&&journalTitle(q).toLocaleLowerCase().includes(query)).sort((a,b)=>(Number.isFinite(b.ts)?b.ts:-Infinity)-(Number.isFinite(a.ts)?a.ts:-Infinity)||b.i-a.i);
   for(const {q,ts} of entries){
     const d=Number.isFinite(ts)?new Date(ts):null;
@@ -57,6 +57,9 @@ export function memoryPreview(q,limit=3){
  const ordered=preferred?[preferred,...items.filter(m=>m!==preferred)]:items;
  // Prefer a photo as hero (or a video if no photo); preserve order for remaining memories.
  const hero=preferred||ordered.find(m=>m.kind==='photo')||ordered.find(m=>m.kind==='video')||ordered[0];
- const chosen=hero?[hero,...ordered.filter(m=>m!==hero)].slice(0,Math.max(0,Math.min(3,limit))):[];
- return {items:chosen,overflow:items.length-chosen.length,count:items.length};
+ const max=Math.max(0,Math.min(3,limit));
+ const custom=!!(items.length&&q.cover_uri&&!preferred&&coverCandidates(q)[0]===q.cover_uri);
+ const chosen=hero?[hero,...ordered.filter(m=>m!==hero)].slice(0,custom?Math.max(0,max-1):max):[];
+ const previews=custom&&max>0?[{id:'custom-cover',kind:'photo',uri:q.cover_uri,customCover:true},...chosen]:chosen;
+ return {items:previews,overflow:items.length-chosen.length,count:items.length};
 }
