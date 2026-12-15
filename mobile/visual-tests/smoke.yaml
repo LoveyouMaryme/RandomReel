@@ -10,6 +10,31 @@ name: RandomReel visual smoke journey
 - assertVisible:
     id: roll-quest
 - takeScreenshot: play
+- tapOn:
+    id: play-intake
+- extendedWaitUntil:
+    visible: "Adventure inbox"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: intake-review-SideBloomTest25
+    direction: DOWN
+- takeScreenshot: adventure-inbox
+- tapOn:
+    id: intake-review-SideBloomTest25
+- assertVisible: "New adventure"
+- assertVisible: "View original reel"
+- takeScreenshot: adventure-review
+- tapOn: "Back to adventure inbox"
+- scrollUntilVisible:
+    element: "Discard saved reel"
+    direction: DOWN
+- tapOn: "Discard saved reel"
+- tapOn: "Discard"
+- extendedWaitUntil:
+    visible: "No reels waiting for review."
+    timeout: 10000
+- tapOn: "Close adventure inbox"
 - tapOn: "Journal"
 - assertVisible: "Journal"
 - assertVisible: "100 XP earned"
