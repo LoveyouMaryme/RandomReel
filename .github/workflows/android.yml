@@ -39,10 +39,17 @@ jobs:
           }
           JS
       - name: Verify thumbnail retrieval logic
-        run: node --test thumbnail.test.mjs sandbox.test.mjs journal.test.mjs memory-core.test.mjs journal-index-core.test.mjs reward-core.test.mjs reward-sound-core.test.mjs
+        run: node --test thumbnail.test.mjs sandbox.test.mjs journal.test.mjs memory-core.test.mjs journal-index-core.test.mjs reward-core.test.mjs reward-sound-core.test.mjs intake-core.test.mjs
       - name: Inspect Expo native module resolution
         run: npx expo-modules-autolinking resolve --platform android
       - run: npx expo prebuild --platform android --no-install
+      - name: Verify background intake native registration
+        run: |
+          grep -q 'IntakeJobService' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.BIND_JOB_SERVICE' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.ACCESS_NETWORK_STATE' android/app/src/main/AndroidManifest.xml
+          grep -q 'add(IntakePackage())' android/app/src/main/java/com/randomreel/app/MainApplication.kt
+          test -f android/app/src/main/java/com/randomreel/app/IntakeJobService.java
       - run: ./gradlew assembleRelease
         env:
           EXPO_USE_PRECOMPILED_MODULES: '0'
