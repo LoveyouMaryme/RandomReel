@@ -28,7 +28,10 @@ export class CollectionSync{
     // Keep a claimed input stable until the worker finishes; next refresh can update it.
     if(existingJob?.status!=='processing')put.run(url,JSON.stringify(r));
     let disposition;
-    if(known.has(url)||prediction.get(url)||existingJob?.status==='completed'){disposition='existing';summary.alreadyClassified++;}
+    if(known.has(url)||ledger?.disposition==='existing'||prediction.get(url)||existingJob?.status==='completed'){
+     disposition='existing';summary.alreadyClassified++;
+     if(['queued','failed'].includes(existingJob?.status))this.db.prepare("UPDATE classification_queue SET status='completed',token=NULL,lease_until=NULL,last_error=NULL WHERE reel_url=? AND status IN ('queued','failed')").run(url);
+    }
     else if(existingJob){disposition='queued';summary.existingJobs++;}
     else if(!hasEvidence(r)){disposition='review';summary.needsReview++;}
     else if(maxNewJobs>0&&summary.newJobs>=maxNewJobs){disposition='deferred';summary.deferred++;}
