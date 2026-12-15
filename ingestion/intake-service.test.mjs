@@ -11,21 +11,44 @@ test('operator smoke: live search and authenticated classification', {
  timeout: 140000
 },async()=>{
  const key=process.env.OPENAI_API_KEY;
- const model=process.env.OPENAI_MODEL;
+ const model=process.env.SIDEBLOOM_SMOKE_CLASSIFIER || process.env.OPENAI_MODEL;
  const searchModel=process.env.OPENAI_SEARCH_MODEL;
  assert.ok(key&&model&&searchModel,'Smoke requires the deployed OpenAI settings');
+ const safeModel=id=>/^(?:gpt-|o[134](?:-|$)|chatgpt-)[a-z0-9.-]{0,80}$/.test(id)?id:'unrecognized';
+ const projectModels=await fetch('https://api.openai.com/v1/models',{
+  headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(8000)
+ }).catch(()=>null);
+ const modelList=projectModels?.ok?(await projectModels.json()).data:undefined;
+ console.log('SideBloom model probe '+JSON.stringify({
+  classifier:safeModel(model),search:safeModel(searchModel),inventoryStatus:projectModels?.status,
+  compatibleCandidates:['gpt-5-mini','gpt-5.4-mini','gpt-4.1-mini','gpt-4o-mini'].filter(id=>modelList?.some(m=>m.id===id))
+ }));
  const events=[];
  const log=event=>events.push(event);
+ // Classify the provider's error privately. Never print the body or key.
+ const fetcher=async(...args)=>{
+  const response=await fetch(...args);
+  if(!response.ok){
+   const message=(await response.clone().json().catch(()=>null))?.error?.message||'';
+   const hint=/scope|permission|restricted/i.test(message)?'key_permissions':
+    /incorrect api key|invalid api key|missing api key|revoked/i.test(message)?'key_invalid':
+    /organization.*verif|verif.*organization/i.test(message)?'organization_verification':
+    /quota|billing|credit/i.test(message)?'billing_or_quota':
+    /model.*(?:access|exist|found)/i.test(message)?'model_access':'other';
+   log({event:args[0].endsWith('/responses')?'search_access':'classifier_access',hint});
+  }
+  return response;
+ };
  const classifier=createClassifier({
-  provider:new OpenAIProvider(key,model),log,
-  resolve:u=>searchReel(u,{key,model:searchModel})
+  provider:new OpenAIProvider(key,model,fetcher),log,
+  resolve:u=>searchReel(u,{key,model:searchModel,fetcher})
  });
  // Synthetic metadata and a non-existent test reel keep private app data out.
  await withServer(async({post,enroll})=>{
   const token=await enroll(inviteA);
   const res=await post('/classify',{url,text:'Make a simple origami paper boat by folding one sheet of paper.'},token);
   const result=await res.json();
-  const report=events.map(({event,stage,code,status,reason,result,providerCode,providerType,parameter})=>({event,stage,code,status,reason,result,providerCode,providerType,parameter}));
+  const report=events.map(({event,stage,code,status,reason,result,providerCode,providerType,parameter,hint})=>({event,stage,code,status,reason,result,providerCode,providerType,parameter,hint}));
   console.log('SideBloom live smoke '+JSON.stringify({status:res.status,result:result.status,events:report}));
   // Keep provider outages from breaking deployment; the operator reads the report.
  },{classify:classifier,log});
