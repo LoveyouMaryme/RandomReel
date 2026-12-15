@@ -15,7 +15,17 @@ function cache(url){const code=reelCode(url);if(!code)throw Error('Invalid reel'
 export async function readAIResult(url){try{const f=cache(url);return f.exists?JSON.parse(await f.text()):null}catch{return null}}
 export function writeAIResult(url,result){const f=cache(url);f.create({overwrite:true});f.write(JSON.stringify(result))}
 export function clearAIResult(url){const f=cache(url);if(f.exists)f.delete()}
+// Free beta hosting can sleep; wake it without spending inference tokens.
+async function ensureServiceReady(config){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),100000);
+ try{
+  const r=await fetch(config.endpoint+'/health',{signal:controller.signal,headers:{Accept:'application/json'}});
+  if(!r.ok)throw Error('Classifier service is unavailable. Retry later.');
+  const status=await r.json();if(status.status!=='ok'||status.service!=='sidebloom-intake')throw Error('Classifier service is not ready. Retry later.');
+ }finally{clearTimeout(timer)}
+}
 export async function classifyReel(config,item,taxonomy){
+ await ensureServiceReady(config);
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),130000);
  try{
   const labels=Object.entries(taxonomy||{}).flatMap(([kind,values])=>Object.values(values||{}).map(name=>({kind,name}))).slice(0,200);

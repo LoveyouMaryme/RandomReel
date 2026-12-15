@@ -1,0 +1,27 @@
+# Private beta: provision explicitly in Render, not by GitHub CI.
+services:
+  - type: web
+    name: sidebloom-intake
+    runtime: node
+    plan: free
+    region: oregon
+    branch: feat/quick-save-intake
+    autoDeployTrigger: "off"
+    buildCommand: node --test ingestion/intake-service.test.mjs
+    startCommand: node ingestion/intake-service.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        sync: false
+      - key: OPENAI_SEARCH_MODEL
+        sync: false
+      - key: SIDEBLOOM_INTAKE_TOKEN
+        sync: false
+      - key: SIDEBLOOM_DAILY_LIMIT
+        value: "10"

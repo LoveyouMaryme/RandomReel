@@ -47,6 +47,7 @@ export function createIntakeServer({secret,classify,limit=40,now=Date.now}){
  let windowStart=now(),calls=0,active=false;
  return createServer(async(req,res)=>{
   const send=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
+  if(req.method==='GET'&&req.url==='/health')return send(200,{status:'ok',service:'sidebloom-intake'});
   if(req.method!=='POST'||req.url!=='/classify')return send(404,{error:'Not found'});
   if(!authorized(req.headers.authorization,secret))return send(401,{error:'Unauthorized'});
   if(now()-windowStart>=86400000){calls=0;windowStart=now()}
