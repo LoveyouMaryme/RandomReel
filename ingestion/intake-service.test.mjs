@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {OpenAIProvider} from './provider.mjs';
 import {createClassifier,searchReel,createIntakeServer,parseDailyLimit} from './intake-service.mjs';
 const url='https://www.instagram.com/reel/Example25/';
 const raw={identity:{kind:'actionable',name:'Bake bread',objective:'Bake a loaf'},requirements:{safety:'clear',difficulty:2,active_minutes:{minimum:20,maximum:30}},progression:{primary_attribute:'manual',jobs:['Baker'],skills:['Bread making']},evidence:{}};
@@ -55,3 +56,18 @@ test('quota environment parsing preserves zero, defaults missing settings and re
  for(const x of ['', ' ', '-1','1.5','NaN','Infinity','1e3','9007199254740992'])assert.throws(()=>parseDailyLimit(x,10,'limit'));
 });
 test('unlimited still permits only one active classification',async()=>{let release,start;const began=new Promise(r=>{start=r});const gate=new Promise(r=>{release=r});await withServer(async({post,enroll})=>{const a=await enroll(inviteA);const first=post('/classify',{url},a);await began;try{const second=await post('/classify',{url,text:'other'},a);assert.equal(second.status,429);assert.equal((await second.json()).code,'busy')}finally{release();await first}},{limit:0,userLimit:0,classify:async({url})=>{start();await gate;return {status:'needs_context',url}}})});
+
+test('search provider failures preserve safe stage/status/code but never body or credentials',async()=>{
+ const log=[];const fetcher=async()=>({ok:false,status:429,headers:new Headers({'x-request-id':'req_example'}),json:async()=>({error:{code:'insufficient_quota',type:'insufficient_quota',message:'SECRET caption and API key'}})});
+ const classify=createClassifier({resolve:url=>searchReel(url,{key:'private',model:'test',fetcher}),provider:{classify:async()=>{throw Error('must not run')}},log:e=>log.push(e)});
+ await withServer(async({post,enroll})=>{const a=await enroll(inviteA);const response=await post('/classify',{url},a);assert.equal(response.status,502);assert.equal((await response.json()).code,'search_provider_http')},{classify,log:e=>log.push(e)});
+ const data=JSON.stringify(log);assert.match(data,/classification_received/);assert.match(data,/insufficient_quota/);assert.match(data,/req_example/);assert.doesNotMatch(data,/SECRET|private|Example25|Bearer/);
+});
+test('provider errors report the classification stage and sanitized details',async()=>{
+ const log=[];const provider=new OpenAIProvider('private','test',async()=>({ok:false,status:401,headers:new Headers(),json:async()=>({error:{code:'invalid_api_key',message:'private key'}})}));
+ await withServer(async({post,enroll})=>{const a=await enroll(inviteA);assert.equal((await post('/classify',{url,text:'Bake bread'},a)).status,502)},{classify:createClassifier({provider}),log:e=>log.push(e)});
+ assert.ok(log.some(x=>x.event==='classification_failed'&&x.stage==='classification'&&x.status===401&&x.providerCode==='invalid_api_key'));assert.doesNotMatch(JSON.stringify(log),/private key|Bake bread/);
+});
+test('incomplete search identifies exhausted output budget',async()=>{
+ await assert.rejects(()=>searchReel(url,{key:'test',model:'test',fetcher:async()=>({ok:true,json:async()=>({status:'incomplete',incomplete_details:{reason:'max_output_tokens'}})})}),e=>e.diagnostic.stage==='search'&&e.diagnostic.reason==='max_output_tokens');
+});
