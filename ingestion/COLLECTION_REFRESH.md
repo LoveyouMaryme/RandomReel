@@ -21,7 +21,7 @@ Verify available recurring cadence, account authorization, actual metadata quali
 Phase 1 uses synthetic fixtures only. Dropbox connection, API access, mobile refresh UI, durable sync state and classification are not implemented yet. No new hosting resources.
 
 ## Dropbox solo-beta experiment (phase 2a)
-The owner has selected Dropbox for personal use; pursue direct Meta Data Portability only after the MVP. First authorize Instagram's Saved-only JSON export and inspect its actual destination and cadence. Then create a Dropbox scoped developer app for the owner and enable only files.metadata.read and files.content.read. Prefer App Folder if Instagram's export can be placed there automatically; otherwise Full Dropbox read-only requires explicit owner consent and is not the proposed public onboarding. The code restricts access to a non-root configured folder, but this restriction is not a narrower OAuth grant. A generated short-lived token is sufficient for the first API audit. Keep it in a password manager/environment, never a command literal, chat, logs or git. No OAuth refresh-token storage or public app authorization yet.
+Dropbox is retained as an optional adapter, but the owner selected Google Drive as the primary solo-beta source. Pursue direct Meta Data Portability after the MVP. First authorize Instagram's Saved-only JSON export and inspect its actual destination and cadence. Then create a Dropbox scoped developer app for the owner and enable only files.metadata.read and files.content.read. Prefer App Folder if Instagram's export can be placed there automatically; otherwise Full Dropbox read-only requires explicit owner consent and is not the proposed public onboarding. The code restricts access to a non-root configured folder, but this restriction is not a narrower OAuth grant. A generated short-lived token is sufficient for the first API audit. Keep it in a password manager/environment, never a command literal, chat, logs or git. No OAuth refresh-token storage or public app authorization yet.
 
 ```sh
 # Set DROPBOX_ACCESS_TOKEN privately in the shell and DROPBOX_EXPORT_FOLDER to the actual folder.
@@ -31,3 +31,16 @@ node ingestion/dropbox-audit.mjs compare "/actual/old.zip" "/actual/new.zip" "DO
 ```
 
 The adapter lists eligible ZIP/Saved JSON files only in the selected folder, downloads an explicit immutable revision, verifies file identity and caps downloads at 20 MB. It parses in memory, does not write Dropbox data or invoke OpenAI. For now choose the exact ZIP or collection JSON path manually; delivery layouts with multiple loose files must be validated before automatic snapshot assembly. No live credentials or export were supplied; tests use mock responses. Persisting seen IDs, automatic selection of latest complete export, backend OAuth and UI remain later steps.
+
+## Google Drive primary source (phase 2a)
+1. Select Google Drive in Instagram's export screen. Choose Saved-only JSON, all time, and recurring transfer if offered. Verify actual delivery folder and frequency.
+2. Create a dedicated SideBloom Google Cloud project/service account, enable Drive API, no domain-wide delegation, and no unrelated project roles. Share ONLY the actual export folder with its email as Viewer. Do not share the entire Drive. Child access depends on inherited permissions and actual delivery location; confirm new exports land in that folder.
+3. For the solo audit use the service account JSON locally via `SIDEBLOOM_DRIVE_SERVICE_ACCOUNT_JSON`, and folder ID via `SIDEBLOOM_DRIVE_FOLDER_ID`. Store credentials in a password manager/secure environment, not GitHub, chat or the mobile bundle. Prefer keyless credentials when deploying to a supported host; do not reuse other projects' keys.
+4. From repo root:
+```sh
+npm --prefix ingestion install
+node ingestion/drive-audit.mjs list
+node ingestion/drive-audit.mjs inspect FILE_ID "DO IT"
+node ingestion/drive-audit.mjs compare OLD_FILE_ID NEW_FILE_ID "DO IT"
+```
+Uses Google's authentication library and read-only Drive scope for the dedicated service account. The source restricts listing to children of the designated folder, ignores shortcuts, checks identity, ancestry, version, size and MD5 before/after download, parses in memory and invokes no AI. Explicit file selection until real delivery layout is validated. Google Drive reader and Dropbox reader use the same comparison engine. No actual connection, live credential or Render deployment yet. Public-user OAuth, durable seen-ID ledger, automatic newest complete export selection and mobile refresh remain follow-ups. Do not infer export freshness from Drive modified time alone.
