@@ -6,11 +6,13 @@ import {driveTokenProvider} from './drive-auth.mjs';
 import {ClassificationStore} from './classification-store.mjs';
 import {CollectionSync} from './collection-sync.mjs';
 import {OwnerDriveSource} from './drive-owner-source.mjs';
+import {classifyCloud} from './cloud-classification.mjs';
+import {OpenAIProvider} from './provider.mjs';
 import {latestSnapshot} from './drive-snapshot.mjs';
 let store,dir;
 try{
  const [command,account,...collections]=process.argv.slice(2);
- if(!['init','stats','refresh'].includes(command)||command==='refresh'&&(!account||!collections.length))throw Error('Usage: node ingestion/drive-backup-cli.mjs init | stats | refresh USERNAME COLLECTION...');
+ if(!['init','stats','refresh','work'].includes(command)||command==='refresh'&&(!account||!collections.length))throw Error('Usage: node ingestion/drive-backup-cli.mjs init | stats | refresh USERNAME COLLECTION... | work LIMIT');
  if(!process.env.SIDEBLOOM_DRIVE_OAUTH_JSON)throw Error('Owner OAuth with drive.readonly and drive.file required');
  const getToken=driveTokenProvider(),cloud=new DriveBackup({getToken});
  const folder=await cloud.folder({initialize:command==='init'});
@@ -24,6 +26,12 @@ try{
  }else{
   head=await cloud.restore(folder,path);store=new ClassificationStore(path);const sync=new CollectionSync(store);
   if(command==='stats')console.log(JSON.stringify({generation:head.generation,...sync.stats()},null,2));
+  else if(command==='work'){
+   if(process.env.SIDEBLOOM_ENABLE_PAID_CLASSIFICATION!=='1')throw Error('Paid classification disabled; explicitly enable for a controlled batch');
+   const limit=Number(account);if(collections.length||!Number.isSafeInteger(limit)||limit<1||limit>100)throw Error('Specify batch limit 1–100');
+   const provider=new OpenAIProvider(process.env.OPENAI_API_KEY,process.env.OPENAI_MODEL);
+   console.log(JSON.stringify(await classifyCloud({store,cloud,folder,head,provider,limit}),null,2));
+  }
   else{
    const result=await latestSnapshot(new OwnerDriveSource({account,getToken}),account);
    if(result.status!=='ready')console.log(JSON.stringify({status:result.status,paidRequests:0,generation:head.generation}));

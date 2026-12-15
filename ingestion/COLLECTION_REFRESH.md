@@ -91,3 +91,6 @@ unset SIDEBLOOM_DRIVE_OAUTH_JSON
 ```
 
 Init creates a NEW empty cloud inventory only if no generation exists. This is a separate database, not a migration of prior local/mobile progress. Refresh queues metadata only. Hosted orchestration, safe paid-job checkpointing, migration of known existing adventures, quotas, mobile API and daily trigger remain separate work. Google Testing-mode expiry still applies.
+
+## Live persistence validation and controlled classification
+Owner successfully initialized generation 1, imported four gift reels into generation 2, restored twice, then refreshed same collection into generation 3 (0 new jobs, 4 existing jobs, 0 paid requests). Added explicit paid worker command, disabled by default; use one writer only. `SIDEBLOOM_ENABLE_PAID_CLASSIFICATION=1 node ingestion/drive-backup-cli.mjs work 1` requires existing OpenAI credentials in the environment. Checkpoints before each provider call and after each outcome. Stop on any failure; interrupted claims are marked failed for manual review, not automatically retried. Paid request and backup cannot be atomically committed across services, so an interrupted attempt may still incur cost. No actual paid request in CI. Render orchestration, persistent daily budget, mobile delivery and testing-mode OAuth expiry still pending. Do not run local and hosted workers concurrently.
