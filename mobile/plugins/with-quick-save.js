@@ -9,7 +9,7 @@ module.exports=function withQuickSave(config){
   app.service=(app.service||[]).filter(s=>s.$['android:name']!=='.IntakeJobService');
   app.service.push({$:{'android:name':'.IntakeJobService','android:exported':'true','android:permission':'android.permission.BIND_JOB_SERVICE'}});
   const m=c.modResults.manifest;m['uses-permission']=m['uses-permission']||[];
-  if(!m['uses-permission'].some(p=>p.$['android:name']==='android.permission.RECEIVE_BOOT_COMPLETED'))m['uses-permission'].push({$:{'android:name':'android.permission.RECEIVE_BOOT_COMPLETED'}});
+  for(const permission of ['android.permission.RECEIVE_BOOT_COMPLETED','android.permission.ACCESS_NETWORK_STATE'])if(!m['uses-permission'].some(p=>p.$['android:name']===permission))m['uses-permission'].push({$:{'android:name':permission}});
   return c;
  });
  config=withMainApplication(config,c=>{
