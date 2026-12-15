@@ -5,6 +5,31 @@ import {OpenAIProvider} from './provider.mjs';
 import {createClassifier,searchReel,createIntakeServer,parseDailyLimit} from './intake-service.mjs';
 const url='https://www.instagram.com/reel/Example25/';
 const raw={identity:{kind:'actionable',name:'Bake bread',objective:'Bake a loaf'},requirements:{safety:'clear',difficulty:2,active_minutes:{minimum:20,maximum:30}},progression:{primary_attribute:'manual',jobs:['Baker'],skills:['Bread making']},evidence:{}};
+// Opt in for one Render build; ordinary CI must never call paid APIs.
+test('operator smoke: live search and authenticated classification', {
+ skip: process.env.SIDEBLOOM_LIVE_SMOKE !== '1',
+ timeout: 140000
+},async()=>{
+ const key=process.env.OPENAI_API_KEY;
+ const model=process.env.OPENAI_MODEL;
+ const searchModel=process.env.OPENAI_SEARCH_MODEL;
+ assert.ok(key&&model&&searchModel,'Smoke requires the deployed OpenAI settings');
+ const events=[];
+ const log=event=>events.push(event);
+ const classifier=createClassifier({
+  provider:new OpenAIProvider(key,model),log,
+  resolve:u=>searchReel(u,{key,model:searchModel})
+ });
+ // Synthetic metadata and a non-existent test reel keep private app data out.
+ await withServer(async({post,enroll})=>{
+  const token=await enroll(inviteA);
+  const res=await post('/classify',{url,text:'Make a simple origami paper boat by folding one sheet of paper.'},token);
+  const result=await res.json();
+  const report=events.map(({event,stage,code,status,reason,result})=>({event,stage,code,status,reason,result}));
+  console.log('SideBloom live smoke '+JSON.stringify({status:res.status,result:result.status,events:report}));
+  // Keep provider outages from breaking deployment; the operator reads the report.
+ },{classify:classifier,log});
+});
 test('bare link resolves exact reel evidence before invoking existing LLM',async()=>{let metadata;const classify=createClassifier({resolve:async()=>({description:'Bake bread from scratch',source:'indexed exact-reel search'}),provider:{classify:async m=>{metadata=m;return {data:raw,model:'test'}}}});const r=await classify({url});assert.equal(r.status,'classified');assert.equal(r.mission.progression.jobs[0],'Baker');assert.match(metadata.description,/Bake bread/);assert.equal(r.url,url)});
 test('inaccessible link stays pending without hallucinated classification',async()=>{const classify=createClassifier({provider:{classify:async()=>{throw Error('must not run')}}});assert.equal((await classify({url})).status,'needs_context')});
 test('search result must cite exact reel and have content',async()=>{const result=(citation,text)=>async()=>({ok:true,json:async()=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text,annotations:[{type:'url_citation',url:citation}]}]}]})});assert.equal(await searchReel(url,{key:'x',model:'x',fetcher:result('https://www.instagram.com/reel/Other/','A long description of another reel')}),null);assert.equal(await searchReel(url,{key:'x',model:'x',fetcher:result(url,'UNAVAILABLE')}),null);assert.match((await searchReel(url,{key:'x',model:'x',fetcher:result(url,'An actual tutorial for baking bread from scratch')})).description,/baking bread/)});
@@ -71,3 +96,4 @@ test('provider errors report the classification stage and sanitized details',asy
 test('incomplete search identifies exhausted output budget',async()=>{
  await assert.rejects(()=>searchReel(url,{key:'test',model:'test',fetcher:async()=>({ok:true,json:async()=>({status:'incomplete',incomplete_details:{reason:'max_output_tokens'}})})}),e=>e.diagnostic.stage==='search'&&e.diagnostic.reason==='max_output_tokens');
 });
+
