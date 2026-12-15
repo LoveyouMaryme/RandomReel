@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {OwnerDriveSource} from './drive-owner-source.mjs';
+import {driveTokenProvider} from './drive-auth.mjs';
+import {latestSnapshot} from './drive-snapshot.mjs';
+import {createHash} from 'node:crypto';
+const folderMime='application/vnd.google-apps.folder';
+const folder=(id,name,parent)=>({id,name,mimeType:folderMime,parents:[parent]});
+const root={id:'drive_root',mimeType:folderMime},meta=folder('meta_folder','meta-2026-Dec-15-14-26-26',root.id),acc=folder('account_id','instagram-tester-2026-12-15-abc',meta.id),activity=folder('activity_id','your_instagram_activity',acc.id),saved=folder('saved_folder','saved',activity.id);
+const nodes=[{label:'URL',href:'https://instagram.com/reel/Example/'},{label:'Caption',value:'Bake fresh bread'}];
+const contents={posts_file:JSON.stringify([{label_values:nodes}]),collection_file:JSON.stringify([{label_values:[{label:'Name',value:'DO IT'},{title:'Media',dict:[{dict:nodes}]}]}])};
+const file=(id,name)=>({id,name,mimeType:'application/json',parents:[saved.id],version:'1',size:String(Buffer.byteLength(contents[id])),md5Checksum:createHash('md5').update(contents[id]).digest('hex')});
+const posts=file('posts_file','saved_posts.json'),collections=file('collection_file','saved_collections.json');
+test('OAuth token provider uses refresh credential without logging secrets',async()=>{let credentials;const env={SIDEBLOOM_DRIVE_OAUTH_JSON:JSON.stringify({client_id:'id',client_secret:'secret',refresh_token:'refresh'})};const get=driveTokenProvider(env,{oauthFactory:(id,secret)=>{assert.equal(id,'id');assert.equal(secret,'secret');return {setCredentials:c=>{credentials=c},getAccessToken:async()=>({token:'access'})}}});assert.deepEqual(credentials,{refresh_token:'refresh'});assert.equal(await get(),'access');assert.throws(()=>driveTokenProvider({SIDEBLOOM_DRIVE_OAUTH_JSON:'{}'}),/Expected OAuth/);const failed=driveTokenProvider(env,{oauthFactory:()=>({setCredentials(){},async getAccessToken(){throw Error('secret token')}})});await assert.rejects(failed(),e=>e.message.includes('reauthorize')&&!e.message.includes('secret token'));});
+test('owner discovery reads only matching Saved files and verifies ancestry',async()=>{const calls=[];const source=new OwnerDriveSource({account:'tester',getToken:async()=> 'mock',fetcher:async(raw,opts)=>{
+ const u=new URL(raw),id=u.pathname.split('/').pop(),q=u.searchParams.get('q');calls.push(q);assert.equal(opts.headers.Authorization,'Bearer mock');
+ if(id==='root')return Response.json(root);
+ if(id==='files'){
+  const p=q.match(/^'([^']+)'/)[1];const children={[root.id]:[meta,folder('private_folder','Private',root.id)],[meta.id]:[acc,folder('other_account','instagram-other-2026-12-15-abc',meta.id)],[acc.id]:[activity],[activity.id]:[saved],[saved.id]:[posts,collections]};
+  assert.ok(children[p]);return Response.json({files:children[p]});
+ }
+ if(u.searchParams.get('alt')==='media')return new Response(contents[id]);
+ return Response.json([meta,acc,activity,saved,posts,collections].find(f=>f.id===id));
+ }});const result=await latestSnapshot(source,'tester');assert.equal(result.status,'ready');assert.equal(result.inventory.reels.length,1);assert.ok(calls.filter(Boolean).every(q=>!q.includes('private_folder')&&!q.includes('other_account')));});

@@ -1,11 +1,15 @@
 import {latestSnapshot} from './drive-snapshot.mjs';
+import {OwnerDriveSource} from './drive-owner-source.mjs';
 import {DriveSource} from './drive-source.mjs';
 import {driveTokenProvider} from './drive-auth.mjs';
 import {readExportBytes} from './io.mjs';
 import {planRefresh,summarizeRefresh} from './collection-refresh.mjs';
 try{
  const [command,...args]=process.argv.slice(2);
- const source=new DriveSource({folderId:process.env.SIDEBLOOM_DRIVE_FOLDER_ID,getToken:driveTokenProvider()});
+ const getToken=driveTokenProvider();
+ const ownerMode=Boolean(process.env.SIDEBLOOM_DRIVE_OAUTH_JSON)&&!process.env.SIDEBLOOM_DRIVE_FOLDER_ID;
+ if(ownerMode&&command!=='latest')throw Error('Owner Drive discovery supports latest USERNAME COLLECTION... only');
+ const source=ownerMode?new OwnerDriveSource({account:args[0],getToken}):new DriveSource({folderId:process.env.SIDEBLOOM_DRIVE_FOLDER_ID,getToken});
  if(command==='latest'){
   const [account,...collections]=args;if(!account||!collections.length)throw Error('Specify Instagram username and collection(s)');
   const result=await latestSnapshot(source,account);

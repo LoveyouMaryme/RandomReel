@@ -53,3 +53,14 @@ The owner's connected Drive shows a top-level Meta-generated folder, an Instagra
 node ingestion/drive-audit.mjs latest USERNAME "DO IT"
 ```
 This read-only command finds the newest matching account snapshot within the configured shared folder and combines both expected Saved JSON files using the existing parser. It reports pending if either file is absent, duplicate, or changes during read. Only metadata audit, no AI or writes. File names are based on previous manual exports and must be verified against the recurring export. The service account can access only folders explicitly shared with it; Meta creates separate top-level folders, so sharing one export does NOT automatically authorize future sibling folders. For unattended recurring discovery, validate a stable shared parent destination or separately authorize the owner's Drive with appropriate consent and least privilege. Do not grant broad access by default. The folder creation time is not the source data freshness timestamp.
+
+
+## Dedicated owner Drive OAuth
+The owner authorized the personal Desktop OAuth client with drive.readonly. Store the generated credentials JSON (client_id, client_secret, refresh_token) in `SIDEBLOOM_DRIVE_OAUTH_JSON` as a secret, never in source or the app. Do not set the service-account credential or folder ID for dedicated-account discovery. The root-mode reader lists only Meta export folders and the matching Instagram account/activity/saved subtree, uses existing download verification and reports aggregate metadata. Run locally before any Render deployment:
+
+```sh
+npm --prefix ingestion install
+SIDEBLOOM_DRIVE_OAUTH_JSON="$(cat "$HOME/sidebloom-drive-credentials.json")" node ingestion/drive-audit.mjs latest iloveyoumaryme "DO IT"
+```
+
+A Testing-mode external OAuth refresh token can expire after seven days; owner-only testing is not durable production authorization. This change does not deploy a server or schedule automatic imports. Verify actual filenames and coverage before enabling classification.
