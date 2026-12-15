@@ -27,7 +27,7 @@ import {capacity,level,occupied,eligible,draw,assign,refuse,finish,abandon,score
 import IntakeScreen from './intake-screen';
 import {readInbox,discardImport,queueReel,updateInboxContext} from './intake-files';
 import {addAdventure,pendingImports,isCustom,autoEligible,addClassifiedAdventure} from './intake-core.mjs';
-import {loadAIConfig,enrollBeta,clearAIConfig,readAIResult,writeAIResult,clearAIResult,classifyReel} from './intake-ai';
+import {loadAIConfig,enrollBeta,clearAIConfig,readAIResult,writeAIResult,clearAIResult,classifyReel,nativeBackground,scheduleNative,cancelNative} from './intake-ai';
 const C={bg:'#FAF7F2',ink:'#383D35',sage:'#465744',soft:'#E8EDDF',sand:'#EAE2D8',gold:'#B49458',muted:'#77796E',white:'#FFFDF8',line:'#E2DBCE'};
 const Button=({title,onPress,secondary=false,disabled=false})=><Pressable accessibilityRole="button" disabled={disabled} style={[styles.button,secondary&&{backgroundColor:C.sand},disabled&&{opacity:.45}]} onPress={onPress}><Text style={{color:secondary?C.ink:'white',fontWeight:'600',textAlign:'center'}}>{title}</Text></Pressable>;
 const reelForQuest=(reels,q)=>{const original=reels.find(r=>r.url===q.url);return {...original,...q,url:q.url,thumbnail_url:original?.thumbnail_url||q.thumbnail_url||null};};
@@ -94,10 +94,10 @@ export default function App(){
  const aiLock=useRef(false);
  async function joinBeta(invite){const config=await enrollBeta(invite);AIC(config)}
  async function disconnectAI(){await clearAIConfig();AIC(null)}
- async function retryAI(url,context){if(aiLock.current)throw Error('Wait until the current classification completes.');if(context)updateInboxContext(url,context);clearAIResult(url);const items=await readInbox();SI(items);AIR(old=>{const next={...old};delete next[url];return next})}
+ async function retryAI(url,context){if(aiLock.current)throw Error('Wait until the current classification completes.');if(context)updateInboxContext(url,context);await cancelNative(url);clearAIResult(url);const items=await readInbox();SI(items);AIR(old=>{const next={...old};delete next[url];return next})}
  useEffect(()=>{loadAIConfig().then(AIC).catch(()=>{})},[]);
  useEffect(()=>{
-  if(!s||mode!=='adventure'||!foreground||!aiConfig||busy||mediaBusy||switching||lock.current||aiLock.current)return;
+  if(!s||mode!=='adventure'||!foreground||!aiConfig||busy||mediaBusy||switching||lock.current||aiLock.current||nativeBackground)return;
   const candidates=pendingImports(s,sharedItems);
   const next=candidates.find(item=>!aiResults[item.url]);
   if(!next)return;
@@ -109,6 +109,20 @@ export default function App(){
   })().catch(e=>AIR(old=>({...old,[next.url]:{status:'error',reason:String(e.message||e)}}))).finally(()=>{aiLock.current=false;AIW(null)});
  },[s,mode,foreground,aiConfig,sharedItems,aiResults,aiWorking,busy,mediaBusy,switching]);
  useEffect(()=>{
+  if(!nativeBackground||!s||!aiConfig||mode!=='adventure'||!foreground)return;
+  for(const item of pendingImports(s,sharedItems))if(!aiResults[item.url])scheduleNative(item.url).catch(()=>{});
+ },[s,mode,foreground,aiConfig,sharedItems,aiResults]);
+ useEffect(()=>{
+  if(!nativeBackground||!foreground||!aiConfig||!s||mode!=='adventure'||!pendingImports(s,sharedItems).some(item=>!aiResults[item.url]))return;
+  const timer=setInterval(()=>refreshInbox(),2500);return()=>clearInterval(timer)
+ },[foreground,aiConfig,s,mode,sharedItems,aiResults]);
+ useEffect(()=>{
+  if(!nativeBackground||!aiConfig)return;
+  const revoked=Object.entries(aiResults).filter(([,result])=>result?.authRequired);
+  if(!revoked.length)return;
+  disconnectAI().then(()=>{for(const [url] of revoked)clearAIResult(url);AIR(old=>{const next={...old};for(const [url] of revoked)delete next[url];return next})}).catch(()=>{});
+ },[aiConfig,aiResults]);
+ useEffect(()=>{
   if(!s||mode!=='adventure'||!foreground||!aiConfig||busy||mediaBusy||switching||lock.current)return;
   const ready=pendingImports(s,sharedItems).find(item=>autoEligible(aiResults[item.url]));
   if(ready){change(n=>addClassifiedAdventure(n,aiResults[ready.url])).then(ok=>{if(ok){K([]);WIN(null)}})}
@@ -117,8 +131,8 @@ export default function App(){
  async function refreshInbox(){try{const items=await readInbox();SI(items);const pairs=await Promise.all(items.map(async item=>[item.url,await readAIResult(item.url)]));AIR(old=>({...old,...Object.fromEntries(pairs.filter(([,v])=>v))}));}catch(e){E('Unable to read adventure inbox: '+String(e.message||e))}}
  useEffect(()=>{refreshInbox();const sub=AppState.addEventListener('change',state=>{FG(state==='active');if(state==='active')refreshInbox()});return()=>sub.remove()},[]);
  function openIntake(){refreshInbox();IOP(true)}
- async function saveIntake(draft){if(lock.current)throw Error('Another change is in progress. Try again.');const id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);let validationError;const ok=await change(next=>{try{addAdventure(next,draft,id)}catch(e){validationError=e;throw e}});if(!ok)throw validationError||Error('Could not save your adventure. Please try again.');K([]);WIN(null)}
- function discardIntake(url){if(aiWorking===url)return;try{discardImport(url);clearAIResult(url);AIR(old=>{const n={...old};delete n[url];return n});refreshInbox()}catch(e){Alert.alert('Unable to discard',String(e.message||e))}}
+ async function saveIntake(draft){if(lock.current)throw Error('Another change is in progress. Try again.');const id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);let validationError;const ok=await change(next=>{try{addAdventure(next,draft,id)}catch(e){validationError=e;throw e}});if(!ok)throw validationError||Error('Could not save your adventure. Please try again.');if(draft.url)await cancelNative(draft.url).catch(()=>{});K([]);WIN(null)}
+ async function discardIntake(url){if(aiWorking===url)return;try{discardImport(url);await cancelNative(url);clearAIResult(url);AIR(old=>{const n={...old};delete n[url];return n});refreshInbox()}catch(e){Alert.alert('Unable to discard',String(e.message||e))}}
  const lock=useRef(false),x=useRef(new Animated.Value(rouletteOffset(0))).current,questScroll=useRef(null),focusedInput=useRef(null),scrollY=useRef(0);
  const keyboardFrame=useRef(null),revealFrame=useRef(null);
  function revealInput(){const field=focusedInput.current,scroll=questScroll.current;if(!field||!scroll||(!keyboardFrame.current&&!Keyboard.isVisible()))return;field.measureInWindow((fx,fy,fw,fh)=>{if(focusedInput.current!==field||questScroll.current!==scroll)return;scroll.measureInWindow((sx,sy,sw,sh)=>{if(focusedInput.current!==field||questScroll.current!==scroll||(!keyboardFrame.current&&!Keyboard.isVisible())||sh<=0||fh<=0)return;const keyboardTop=keyboardFrame.current?.screenY;const bottom=Number.isFinite(keyboardTop)?Math.min(sy+sh,keyboardTop):sy+sh;const target=writingScrollTarget({offset:scrollY.current,fieldTop:fy,fieldHeight:fh,viewportTop:sy,viewportHeight:Math.max(0,bottom-sy)});if(Math.abs(target-scrollY.current)>2){scrollY.current=target;scroll.scrollTo({y:target,animated:false})}})})}

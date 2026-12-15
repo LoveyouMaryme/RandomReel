@@ -58,6 +58,7 @@ public final class QuickSaveActivity extends Activity {
                 if (stream != null) file.failWrite(stream);
                 throw e;
             }
+            try { IntakeJobs.enqueue(getApplicationContext(),code); } catch(Exception ignored) { /* Receipt remains saved for next launch. */ }
             toast("Saved to SideBloom!");
         } catch (Exception e) { toast("Couldn't save. Please try again."); }
         finally { finish(); }

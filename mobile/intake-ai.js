@@ -1,10 +1,15 @@
 import * as SecureStore from 'expo-secure-store';
+import {NativeModules,Platform} from 'react-native';
 import {Directory,File,Paths} from 'expo-file-system';
 import {reelCode,reelUrl} from './intake-core.mjs';
 const endpoint='https://sidebloom-intake-twsh.onrender.com';
 const settingsKey='sidebloom.intake.beta.v2';
 const results=new Directory(Paths.document,'sidebloom-intake-results');
-export async function loadAIConfig(){const token=await SecureStore.getItemAsync(settingsKey);return token?{endpoint,token}:null}
+const native=Platform.OS==='android'?NativeModules.SideBloomIntake:null;
+export const nativeBackground=!!native;
+export async function loadAIConfig(){const token=await SecureStore.getItemAsync(settingsKey);if(!token)return null;if(native)await native.setToken(token);return {endpoint,token}}
+export async function scheduleNative(url){if(native)await native.enqueue(reelCode(url))}
+export async function cancelNative(url){if(native)await native.cancel(reelCode(url))}
 export async function enrollBeta(invite){
  const code=invite.trim().toLowerCase();if(!/^[a-f0-9]{48}$/.test(code))throw Error('Enter the invitation you received.');
  await ensureServiceReady({endpoint});
@@ -13,10 +18,10 @@ export async function enrollBeta(invite){
   const r=await fetch(endpoint+'/beta/enroll',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({invite:code}),signal:controller.signal});
   if(!r.ok)throw Error(r.status===403?'That invitation is not valid.':'Could not join the beta. Try again.');
   const {token}=await r.json();if(typeof token!=='string'||!(/^[a-f0-9]{64}\.[a-f0-9]{64}$/).test(token))throw Error('Invalid enrollment response');
-  await SecureStore.setItemAsync(settingsKey,token);return {endpoint,token};
+  if(native)await native.setToken(token);await SecureStore.setItemAsync(settingsKey,token);return {endpoint,token};
  }finally{clearTimeout(timer)}
 }
-export async function clearAIConfig(){await SecureStore.deleteItemAsync(settingsKey)}
+export async function clearAIConfig(){if(native)await native.clearToken();await SecureStore.deleteItemAsync(settingsKey)}
 function cache(url){const code=reelCode(url);if(!code)throw Error('Invalid reel');results.create({intermediates:true,idempotent:true});return new File(results,code+'.json')}
 export async function readAIResult(url){try{const f=cache(url);return f.exists?JSON.parse(await f.text()):null}catch{return null}}
 export function writeAIResult(url,result){const f=cache(url);f.create({overwrite:true});f.write(JSON.stringify(result))}
