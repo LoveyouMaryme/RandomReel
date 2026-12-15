@@ -18,3 +18,5 @@ export function queueReel(url,text=''){
  const f=new File(dir,reelCode(normalized)+'.json');if(f.exists)return;
  f.create();f.write(JSON.stringify({url:normalized,text:text.slice(0,2000),savedAt:Date.now()}));
 }
+
+export function updateInboxContext(url,text){const normalized=reelUrl(url);if(!normalized||typeof text!=='string'||!text.trim())throw Error('Add a short description of the reel.');dir.create({intermediates:true,idempotent:true});const f=new File(dir,reelCode(normalized)+'.json');f.create({overwrite:true});f.write(JSON.stringify({url:normalized,text:text.trim().slice(0,2000),savedAt:Date.now()}))}

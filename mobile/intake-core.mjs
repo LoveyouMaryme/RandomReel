@@ -29,7 +29,7 @@ export function addAdventure(s,draft,customId){
 
 export function draftFromPrediction(item,result){
  const base=suggestedDraft(item),m=result?.mission;if(!m)return base;
- return {...base,title:m.identity?.name?.slice(0,100)||base.title,objective:m.identity?.objective?.slice(0,1000)||'',hobby:m.progression?.primary_attribute||base.hobby,minutes:m.requirements?.active_minutes?.maximum!=null?String(Math.ceil(m.requirements.active_minutes.maximum)):base.minutes,difficulty:m.requirements?.difficulty||base.difficulty,job:m.progression?.jobs?.[0]||'',skill:m.progression?.skills?.[0]||'',confirmed:false};
+ return {...base,title:m.identity?.name?.slice(0,100)||base.title,objective:m.identity?.objective?.slice(0,1000)||'',hobby:m.progression?.primary_attribute||base.hobby,minutes:m.requirements?.active_minutes?.maximum!=null?String(Math.ceil(m.requirements.active_minutes.maximum)):'',difficulty:m.requirements?.difficulty||null,job:m.progression?.jobs?.[0]||'',skill:m.progression?.skills?.[0]||'',aiSafety:m.requirements?.safety,aiSafetyNotes:m.requirements?.safety_notes||[],confirmed:false};
 }
 export function autoEligible(result){
  const m=result?.mission,i=m?.identity,r=m?.requirements,p=m?.progression,t=r?.active_minutes;

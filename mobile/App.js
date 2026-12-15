@@ -25,7 +25,7 @@ import {sandboxAction} from './sandbox.mjs';
 import {load,save,importInventory,resetSandbox,importTaxonomy,loadAbandonPreference} from './storage';
 import {capacity,level,occupied,eligible,draw,assign,refuse,finish,abandon,score} from './engine';
 import IntakeScreen from './intake-screen';
-import {readInbox,discardImport,queueReel} from './intake-files';
+import {readInbox,discardImport,queueReel,updateInboxContext} from './intake-files';
 import {addAdventure,pendingImports,isCustom,autoEligible,addClassifiedAdventure} from './intake-core.mjs';
 import {loadAIConfig,saveAIConfig,clearAIConfig,readAIResult,writeAIResult,clearAIResult,classifyReel} from './intake-ai';
 const C={bg:'#FAF7F2',ink:'#383D35',sage:'#465744',soft:'#E8EDDF',sand:'#EAE2D8',gold:'#B49458',muted:'#77796E',white:'#FFFDF8',line:'#E2DBCE'};
@@ -94,7 +94,7 @@ export default function App(){
  const aiLock=useRef(false);
  async function configureAI(endpoint,token){const config=await saveAIConfig(endpoint,token);AIC(config)}
  async function disconnectAI(){await clearAIConfig();AIC(null)}
- async function retryAI(url){clearAIResult(url);AIR(old=>{const next={...old};delete next[url];return next});await refreshInbox()}
+ async function retryAI(url,context){if(aiLock.current)throw Error('Wait until the current classification completes.');if(context)updateInboxContext(url,context);clearAIResult(url);const items=await readInbox();SI(items);AIR(old=>{const next={...old};delete next[url];return next})}
  useEffect(()=>{loadAIConfig().then(AIC).catch(()=>{})},[]);
  useEffect(()=>{
   if(!s||mode!=='adventure'||!foreground||!aiConfig||busy||mediaBusy||switching||lock.current||aiLock.current)return;
@@ -118,7 +118,7 @@ export default function App(){
  useEffect(()=>{refreshInbox();const sub=AppState.addEventListener('change',state=>{FG(state==='active');if(state==='active')refreshInbox()});return()=>sub.remove()},[]);
  function openIntake(){refreshInbox();IOP(true)}
  async function saveIntake(draft){if(lock.current)throw Error('Another change is in progress. Try again.');const id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);let validationError;const ok=await change(next=>{try{addAdventure(next,draft,id)}catch(e){validationError=e;throw e}});if(!ok)throw validationError||Error('Could not save your adventure. Please try again.');K([]);WIN(null)}
- function discardIntake(url){try{discardImport(url);clearAIResult(url);AIR(old=>{const n={...old};delete n[url];return n});refreshInbox()}catch(e){Alert.alert('Unable to discard',String(e.message||e))}}
+ function discardIntake(url){if(aiWorking===url)return;try{discardImport(url);clearAIResult(url);AIR(old=>{const n={...old};delete n[url];return n});refreshInbox()}catch(e){Alert.alert('Unable to discard',String(e.message||e))}}
  const lock=useRef(false),x=useRef(new Animated.Value(rouletteOffset(0))).current,questScroll=useRef(null),focusedInput=useRef(null),scrollY=useRef(0);
  const keyboardFrame=useRef(null),revealFrame=useRef(null);
  function revealInput(){const field=focusedInput.current,scroll=questScroll.current;if(!field||!scroll||(!keyboardFrame.current&&!Keyboard.isVisible()))return;field.measureInWindow((fx,fy,fw,fh)=>{if(focusedInput.current!==field||questScroll.current!==scroll)return;scroll.measureInWindow((sx,sy,sw,sh)=>{if(focusedInput.current!==field||questScroll.current!==scroll||(!keyboardFrame.current&&!Keyboard.isVisible())||sh<=0||fh<=0)return;const keyboardTop=keyboardFrame.current?.screenY;const bottom=Number.isFinite(keyboardTop)?Math.min(sy+sh,keyboardTop):sy+sh;const target=writingScrollTarget({offset:scrollY.current,fieldTop:fy,fieldHeight:fh,viewportTop:sy,viewportHeight:Math.max(0,bottom-sy)});if(Math.abs(target-scrollY.current)>2){scrollY.current=target;scroll.scrollTo({y:target,animated:false})}})})}

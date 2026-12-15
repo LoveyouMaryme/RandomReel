@@ -32,7 +32,7 @@ export function createClassifier({provider,resolve=async()=>null}){
  return async ({url,text,taxonomy})=>{
   const normalized=canonical(url);
   const shared=clean(text,2000).replace(/https?:\/\/\S+/gi,'').trim();
-  const resolved=await resolve(normalized);
+  let resolved=null;try{resolved=await resolve(normalized)}catch(e){if(!shared)throw e}
   const description=[shared,clean(resolved?.description,4000)].filter(Boolean).join('\n');
   if(!description)return {status:'needs_context',url:normalized,reason:'No content for this exact reel was available. Add a short description or try again.'};
   const labels=Array.isArray(taxonomy)?taxonomy.filter(x=>['job','skill'].includes(x?.kind)&&typeof x.name==='string').slice(0,200).map(x=>({kind:x.kind,name:clean(x.name,80)})):[];
