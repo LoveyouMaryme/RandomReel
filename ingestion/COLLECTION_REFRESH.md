@@ -77,3 +77,17 @@ SIDEBLOOM_DRIVE_OAUTH_JSON="$(cat "$HOME/sidebloom-drive-credentials.json")" nod
 node ingestion/collection-sync-cli.mjs stats data/sidebloom-sync.db
 ```
 Refresh transactionally upserts selected metadata, records fingerprints and observations, queues eligible new URLs once, leaves missing reels intact and never calls OpenAI. Low-evidence records can become queue candidates after enrichment. Existing predictions and known imported URLs are preserved and not automatically reclassified, even after a caption change. Existing queue entries (including failed jobs) are not reset on refresh. SIDEBLOOM_SYNC_MAX_NEW_JOBS optionally caps new queue entries per refresh (0 unlimited, not a billing cap). A separate explicit worker invocation is required to classify; existing worker uses captions/titles/hashtags, not paid web search. No automated worker, no deployment, and no production durability claim: SQLite requires persistent storage, and the existing free Render service has ephemeral disk. Mobile-known URL delivery, durable hosted storage, owner quotas at inference time and mobile sync/ack remain pending. The CLI does not modify the mobile game save.
+
+## Phase 2c: owner Drive persistence (solo beta)
+Owner added drive.file alongside drive.readonly and saved refreshed OAuth JSON in Render. The same application creates its own tagged SideBloom Storage folder and immutable gzip-compressed SQLite generations. SQLite online backup + integrity checks, SHA-256/MD5 verification, readback and history checks are required before reporting success. No Drive update/delete or writes to Meta exports. Explicit initialization only; never automatically start an empty database if restore fails. Only one writer (one process, no simultaneous local/Render jobs); stale head and fork detection are not distributed locking. Keep all generations for now, monitor Drive quota; 5 MiB compressed/64 MiB raw limit before migration or resumable upload. No paid classification through these commands. A lost response may leave a generation uploaded; do not blindly retry, inspect stats/restore. No real backup created or Render deploy in automated tests.
+
+```sh
+# Use newly authorized storage credentials, never print them.
+export SIDEBLOOM_DRIVE_OAUTH_JSON="$(cat "$HOME/sidebloom-drive-storage-credentials.json")"
+node ingestion/drive-backup-cli.mjs init
+node ingestion/drive-backup-cli.mjs stats
+node ingestion/drive-backup-cli.mjs refresh iloveyoumaryme "MY HOME"
+unset SIDEBLOOM_DRIVE_OAUTH_JSON
+```
+
+Init creates a NEW empty cloud inventory only if no generation exists. This is a separate database, not a migration of prior local/mobile progress. Refresh queues metadata only. Hosted orchestration, safe paid-job checkpointing, migration of known existing adventures, quotas, mobile API and daily trigger remain separate work. Google Testing-mode expiry still applies.
