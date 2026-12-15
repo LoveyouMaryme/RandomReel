@@ -11,3 +11,10 @@ export async function readInbox(){
  return items.sort((a,b)=>Number(b.savedAt)-Number(a.savedAt));
 }
 export function discardImport(url){const key=reelCode(url);if(!key)return;const f=new File(dir,key+'.json');if(f.exists)f.delete();}
+
+export function queueReel(url,text=''){
+ const normalized=reelUrl(url);if(!normalized)throw Error('Enter a valid Instagram reel link.');
+ dir.create({intermediates:true,idempotent:true});
+ const f=new File(dir,reelCode(normalized)+'.json');if(f.exists)return;
+ f.create();f.write(JSON.stringify({url:normalized,text:text.slice(0,2000),savedAt:Date.now()}));
+}

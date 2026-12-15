@@ -36,7 +36,8 @@
           "microphonePermission": "Record private quest reflections."
         }
       ],
-      "./plugins/with-quick-save"
+      "./plugins/with-quick-save",
+      "expo-secure-store"
     ],
     "icon": "./assets/icon.png"
   }

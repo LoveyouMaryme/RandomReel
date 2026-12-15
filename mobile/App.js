@@ -25,8 +25,9 @@ import {sandboxAction} from './sandbox.mjs';
 import {load,save,importInventory,resetSandbox,importTaxonomy,loadAbandonPreference} from './storage';
 import {capacity,level,occupied,eligible,draw,assign,refuse,finish,abandon,score} from './engine';
 import IntakeScreen from './intake-screen';
-import {readInbox,discardImport} from './intake-files';
-import {addAdventure,pendingImports,isCustom} from './intake-core.mjs';
+import {readInbox,discardImport,queueReel} from './intake-files';
+import {addAdventure,pendingImports,isCustom,autoEligible,addClassifiedAdventure} from './intake-core.mjs';
+import {loadAIConfig,saveAIConfig,clearAIConfig,readAIResult,writeAIResult,clearAIResult,classifyReel} from './intake-ai';
 const C={bg:'#FAF7F2',ink:'#383D35',sage:'#465744',soft:'#E8EDDF',sand:'#EAE2D8',gold:'#B49458',muted:'#77796E',white:'#FFFDF8',line:'#E2DBCE'};
 const Button=({title,onPress,secondary=false,disabled=false})=><Pressable accessibilityRole="button" disabled={disabled} style={[styles.button,secondary&&{backgroundColor:C.sand},disabled&&{opacity:.45}]} onPress={onPress}><Text style={{color:secondary?C.ink:'white',fontWeight:'600',textAlign:'center'}}>{title}</Text></Pressable>;
 const reelForQuest=(reels,q)=>{const original=reels.find(r=>r.url===q.url);return {...original,...q,url:q.url,thumbnail_url:original?.thumbnail_url||q.thumbnail_url||null};};
@@ -89,12 +90,35 @@ function Quest({q,change,mode,onBusy,onComplete,onMemory,onEditorFocus}) {
 export default function App(){
  const [s,S]=useState(null),[tab,T]=useState('Play'),[error,E]=useState(''),[busy,B]=useState(false),[cards,K]=useState([]),[filter,F]=useState(''),[detail,Q]=useState(null),[expanded,X]=useState(null),[journalId,J]=useState(null),[reward,RW]=useState(null),[journalFilter,JF]=useState(null),[gallery,GAL]=useState(false),[journalCategory,JC]=useState('All'),[journalSearch,JS]=useState(''),[winnerIndex,WIN]=useState(null),[railGesture,RG]=useState(false);
  const [mode,M]=useState('adventure'),[switching,SW]=useState(false),[mediaBusy,MB]=useState(false);
- const [intakeOpen,IOP]=useState(false),[sharedItems,SI]=useState([]);
- async function refreshInbox(){try{SI(await readInbox())}catch(e){E('Unable to read adventure inbox: '+String(e.message||e))}}
- useEffect(()=>{refreshInbox();const sub=AppState.addEventListener('change',state=>{if(state==='active')refreshInbox()});return()=>sub.remove()},[]);
+ const [intakeOpen,IOP]=useState(false),[sharedItems,SI]=useState([]),[aiConfig,AIC]=useState(null),[aiResults,AIR]=useState({}),[aiWorking,AIW]=useState(null),[foreground,FG]=useState(AppState.currentState==='active');
+ const aiLock=useRef(false);
+ async function configureAI(endpoint,token){const config=await saveAIConfig(endpoint,token);AIC(config)}
+ async function disconnectAI(){await clearAIConfig();AIC(null)}
+ async function retryAI(url){clearAIResult(url);AIR(old=>{const next={...old};delete next[url];return next});await refreshInbox()}
+ useEffect(()=>{loadAIConfig().then(AIC).catch(()=>{})},[]);
+ useEffect(()=>{
+  if(!s||mode!=='adventure'||!foreground||!aiConfig||busy||mediaBusy||switching||lock.current||aiLock.current)return;
+  const candidates=pendingImports(s,sharedItems);
+  const next=candidates.find(item=>!aiResults[item.url]);
+  if(!next)return;
+  aiLock.current=true;AIW(next.url);
+  (async()=>{
+   let result=await readAIResult(next.url);
+   if(!result){try{result=await classifyReel(aiConfig,next,s.taxonomy)}catch(e){result={status:'error',reason:String(e.message||e),url:next.url}}writeAIResult(next.url,result)}
+   AIR(old=>({...old,[next.url]:result}));
+  })().catch(e=>AIR(old=>({...old,[next.url]:{status:'error',reason:String(e.message||e)}}))).finally(()=>{aiLock.current=false;AIW(null)});
+ },[s,mode,foreground,aiConfig,sharedItems,aiResults,aiWorking,busy,mediaBusy,switching]);
+ useEffect(()=>{
+  if(!s||mode!=='adventure'||!foreground||!aiConfig||busy||mediaBusy||switching||lock.current)return;
+  const ready=pendingImports(s,sharedItems).find(item=>autoEligible(aiResults[item.url]));
+  if(ready){change(n=>addClassifiedAdventure(n,aiResults[ready.url])).then(ok=>{if(ok){K([]);WIN(null)}})}
+ },[s,mode,foreground,aiConfig,sharedItems,aiResults,busy,mediaBusy,switching,aiWorking]);
+ function queueIntake(url){queueReel(url);refreshInbox()}
+ async function refreshInbox(){try{const items=await readInbox();SI(items);const pairs=await Promise.all(items.map(async item=>[item.url,await readAIResult(item.url)]));AIR(old=>({...old,...Object.fromEntries(pairs.filter(([,v])=>v))}));}catch(e){E('Unable to read adventure inbox: '+String(e.message||e))}}
+ useEffect(()=>{refreshInbox();const sub=AppState.addEventListener('change',state=>{FG(state==='active');if(state==='active')refreshInbox()});return()=>sub.remove()},[]);
  function openIntake(){refreshInbox();IOP(true)}
  async function saveIntake(draft){if(lock.current)throw Error('Another change is in progress. Try again.');const id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);let validationError;const ok=await change(next=>{try{addAdventure(next,draft,id)}catch(e){validationError=e;throw e}});if(!ok)throw validationError||Error('Could not save your adventure. Please try again.');K([]);WIN(null)}
- function discardIntake(url){try{discardImport(url);refreshInbox()}catch(e){Alert.alert('Unable to discard',String(e.message||e))}}
+ function discardIntake(url){try{discardImport(url);clearAIResult(url);AIR(old=>{const n={...old};delete n[url];return n});refreshInbox()}catch(e){Alert.alert('Unable to discard',String(e.message||e))}}
  const lock=useRef(false),x=useRef(new Animated.Value(rouletteOffset(0))).current,questScroll=useRef(null),focusedInput=useRef(null),scrollY=useRef(0);
  const keyboardFrame=useRef(null),revealFrame=useRef(null);
  function revealInput(){const field=focusedInput.current,scroll=questScroll.current;if(!field||!scroll||(!keyboardFrame.current&&!Keyboard.isVisible()))return;field.measureInWindow((fx,fy,fw,fh)=>{if(focusedInput.current!==field||questScroll.current!==scroll)return;scroll.measureInWindow((sx,sy,sw,sh)=>{if(focusedInput.current!==field||questScroll.current!==scroll||(!keyboardFrame.current&&!Keyboard.isVisible())||sh<=0||fh<=0)return;const keyboardTop=keyboardFrame.current?.screenY;const bottom=Number.isFinite(keyboardTop)?Math.min(sy+sh,keyboardTop):sy+sh;const target=writingScrollTarget({offset:scrollY.current,fieldTop:fy,fieldHeight:fh,viewportTop:sy,viewportHeight:Math.max(0,bottom-sy)});if(Math.abs(target-scrollY.current)>2){scrollY.current=target;scroll.scrollTo({y:target,animated:false})}})})}
@@ -145,7 +169,7 @@ const {width}=useWindowDimensions();const railWidth=width-32;
  {tab!=='Quest'&&<View style={styles.nav}>{tabs.map(([v,ico])=><Pressable key={v} disabled={busy||mediaBusy} onPress={()=>{if(v==='Journal'){J(null);if(tab!=='Journal')JF(null)}T(v)}} style={{flex:1,alignItems:'center',gap:4,paddingVertical:10}}><Ionicons name={(tab===v||(tab==='Inventory'&&v==='Character'))?ico.replace('-outline',''):ico} size={24} color={(tab===v||(tab==='Inventory'&&v==='Character'))?C.sage:C.muted}/><Text style={{fontSize:11,color:tab===v?C.sage:C.muted,fontWeight:(tab===v||(tab==='Inventory'&&v==='Character'))?'700':'400'}}>{v}</Text></Pressable>)}</View>}
  {tab==='Play'&&offer&&<Modal visible={!busy} transparent animationType="fade" onRequestClose={()=>{}}><Animated.View style={{flex:1,backgroundColor:'#193D2DBB',justifyContent:'center',padding:16,opacity:decision.interpolate({inputRange:[0,.7,1],outputRange:[1,1,0]})}}><Animated.View style={[styles.card,{transform:[{translateX:choice==='no'?decision.interpolate({inputRange:[0,.3,.38,.46,.54,.6,1],outputRange:[0,0,-8,8,-8,0,0]}):0},{translateY:choice==='no'?decision.interpolate({inputRange:[0,.6,1],outputRange:[0,0,120]}):0},{rotate:choice==='no'?decision.interpolate({inputRange:[0,.3,.45,.6,1],outputRange:['0deg','0deg','2deg','0deg','-9deg']}):'0deg'},{scale:choice==='now'?decision.interpolate({inputRange:[0,.3,1],outputRange:[1,1.025,1.04]}):1}]}]}>{deciding&&choice==='now'&&<GoldParticles/>}<Text style={[styles.hero,{textAlign:'center',color:C.sage,fontSize:25,marginBottom:16}]}>Your next adventure</Text><ReelPlay r={offer} style={{height:165}}/><Text style={[styles.heading,{textAlign:'center',marginTop:4,fontSize:20}]}>{name(offer)}</Text><PlayMeta r={offer} center/><OfferChoices disabled={deciding} onChoose={choose}/></Animated.View></Animated.View></Modal>}
  {reward&&<Rewards reward={reward} onClose={()=>RW(null)} onSound={rewardSignal}/>}
- <IntakeScreen visible={intakeOpen} items={inbox} mode={mode} onClose={()=>IOP(false)} onSave={saveIntake} onDiscard={discardIntake} onRefresh={refreshInbox}/>
+ <IntakeScreen visible={intakeOpen} items={inbox} mode={mode} aiConfig={aiConfig} aiResults={aiResults} aiWorking={aiWorking} onConfigureAI={configureAI} onDisconnectAI={disconnectAI} onRetryAI={retryAI} onQueue={queueIntake} onClose={()=>IOP(false)} onSave={saveIntake} onDiscard={discardIntake} onRefresh={refreshInbox}/>
  <Modal visible={!!detail} transparent animationType="slide" onRequestClose={()=>Q(null)}><View style={{flex:1,backgroundColor:'#0006',justifyContent:'flex-end'}}><View style={[styles.card,{margin:0,padding:20,maxHeight:'85%'}]}><ScrollView><ReelPlay r={detail} style={{height:220}}/><Text style={styles.hero}>{name(detail)}</Text><Meta r={detail}/><Text style={styles.muted}>{detail?.mission?.identity?.objective}</Text><Button secondary title="Close" onPress={()=>Q(null)}/></ScrollView></View></View></Modal>
  </SafeAreaView>}
 const styles=StyleSheet.create({root:{flex:1,paddingTop:(StatusBar.currentHeight||0)+10,backgroundColor:C.bg},brand:{fontFamily:'serif',fontSize:30,color:C.ink},hero:{fontFamily:'serif',fontSize:28,color:C.ink,marginVertical:8},heading:{fontSize:19,fontWeight:'600',color:C.ink},kicker:{fontSize:10,letterSpacing:1.5,color:C.muted,fontWeight:'600'},muted:{fontSize:13,color:C.muted,lineHeight:19},between:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},bar:{height:7,borderRadius:8,backgroundColor:C.sand,overflow:'hidden'},button:{backgroundColor:C.sage,padding:13,borderRadius:12,marginVertical:4},card:{backgroundColor:C.white,borderColor:C.line,borderWidth:1,padding:12,borderRadius:16,marginVertical:6,gap:8},row:{flexDirection:'row',flexWrap:'wrap',gap:5},input:{backgroundColor:C.white,borderColor:C.line,borderWidth:1,borderRadius:12,padding:12,minHeight:48,color:C.ink},art:{backgroundColor:C.soft,borderRadius:10,overflow:'hidden',alignItems:'center',justifyContent:'center'},chip:{backgroundColor:C.soft,color:C.sage,fontSize:11,paddingHorizontal:8,paddingVertical:5,borderRadius:20,alignSelf:'flex-start'},roulette:{height:195,backgroundColor:'#F0EAE1',borderRadius:16,overflow:'hidden',marginVertical:5},tile:{width:108,height:145,marginRight:12,backgroundColor:C.white,borderRadius:12,padding:5},marker:{position:'absolute',top:0,bottom:0,width:2,backgroundColor:C.gold},empty:{borderWidth:1,borderStyle:'dashed',borderColor:C.line,borderRadius:12,padding:14,alignItems:'center',marginVertical:5},nav:{flexDirection:'row',borderTopWidth:1,borderColor:C.line,backgroundColor:C.white,paddingBottom:5}});
