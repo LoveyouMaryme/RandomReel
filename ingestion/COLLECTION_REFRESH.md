@@ -44,3 +44,12 @@ node ingestion/drive-audit.mjs inspect FILE_ID "DO IT"
 node ingestion/drive-audit.mjs compare OLD_FILE_ID NEW_FILE_ID "DO IT"
 ```
 Uses Google's authentication library and read-only Drive scope for the dedicated service account. The source restricts listing to children of the designated folder, ignores shortcuts, checks identity, ancestry, version, size and MD5 before/after download, parses in memory and invokes no AI. Explicit file selection until real delivery layout is validated. Google Drive reader and Dropbox reader use the same comparison engine. No actual connection, live credential or Render deployment yet. Public-user OAuth, durable seen-ID ledger, automatic newest complete export selection and mobile refresh remain follow-ups. Do not infer export freshness from Drive modified time alone.
+
+
+## Verified delivery hierarchy (December 15)
+The owner's connected Drive shows a top-level Meta-generated folder, an Instagram account/date folder, then `your_instagram_activity/saved`. Meta emailed that the next recurring transfer starts December 16. The owner can now see delivery; the connector confirmed folder creation but returned no JSON files at inspection time. File contents and actual completeness remain unverified.
+
+```sh
+node ingestion/drive-audit.mjs latest USERNAME "DO IT"
+```
+This read-only command finds the newest matching account snapshot within the configured shared folder and combines both expected Saved JSON files using the existing parser. It reports pending if either file is absent, duplicate, or changes during read. Only metadata audit, no AI or writes. File names are based on previous manual exports and must be verified against the recurring export. The service account can access only folders explicitly shared with it; Meta creates separate top-level folders, so sharing one export does NOT automatically authorize future sibling folders. For unattended recurring discovery, validate a stable shared parent destination or separately authorize the owner's Drive with appropriate consent and least privilege. Do not grant broad access by default. The folder creation time is not the source data freshness timestamp.
