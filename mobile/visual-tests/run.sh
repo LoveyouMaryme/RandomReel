@@ -77,6 +77,14 @@ adb shell am force-stop com.randomreel.app
 adb push "$RUNNER_TEMP/randomreel-fixture.db" /data/local/tmp/randomreel-fixture.db
 # Preserve the app-created database inode, owner and SELinux label.
 adb shell "cat /data/local/tmp/randomreel-fixture.db > '$db' && rm -f '$db-wal' '$db-shm' '$db-journal' /data/local/tmp/randomreel-fixture.db"
+# Exercise the exported share receiver on the installed release APK.
+adb shell am start -W -a android.intent.action.SEND -t text/plain -n com.randomreel.app/.QuickSaveActivity --es android.intent.extra.TEXT 'https://www.instagram.com/reel/SideBloomTest25/?igsh=synthetic'
+adb shell am start -W -a android.intent.action.SEND -t text/plain -n com.randomreel.app/.QuickSaveActivity --es android.intent.extra.TEXT 'https://instagram.com/reels/SideBloomTest25/'
+inbox=/data/user/0/com.randomreel.app/files/sidebloom-intake
+adb shell "cat '$inbox/SideBloomTest25.json'" | tr -d '\r' > visual-results/quick-save.json
+node -e 'const a=require("./visual-results/quick-save.json");if(a.url!=="https://www.instagram.com/reel/SideBloomTest25/")process.exit(1)'
+[[ "$(adb shell "find '$inbox' -name 'SideBloomTest25.json' | wc -l" | tr -d '\r' | xargs)" == 1 ]]
+adb shell "rm -f '$inbox/SideBloomTest25.json'"
 adb unroot
 adb wait-for-device
 ensure_foreground
