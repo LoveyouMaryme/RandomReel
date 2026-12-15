@@ -1,0 +1,18 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {CollectionSync} from './collection-sync.mjs';import {ClassificationStore} from './classification-store.mjs';import {inventory} from './parser.mjs';import {Worker} from './worker.mjs';
+const url=id=>'https://www.instagram.com/reel/'+id+'/';
+const snapshot=(entries,name='DO IT')=>({status:'ready',exportFolder:'fixture',inventory:inventory([[{label_values:[{label:'Name',value:name},{title:'Media',dict:entries.map(([id,caption])=>({dict:[{label:'URL',href:url(id)+'?x=1'},{label:'Caption',value:caption}]}))}]}]])});
+test('repeated refresh across database restart creates no duplicate jobs; missing reels preserved',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'sidebloom-sync-')),path=join(dir,'sync.db');let store;
+ try{store=new ClassificationStore(path);let sync=new CollectionSync(store);const first=snapshot([['one','Bake fresh bread'],['bare','']]);const a=sync.apply(first,['DO IT']);assert.equal(a.newJobs,1);assert.equal(a.needsReview,1);store.close();store=new ClassificationStore(path);sync=new CollectionSync(store);assert.equal(sync.apply(first,['DO IT']).newJobs,0);assert.equal(sync.apply(snapshot([['two','Paint a landscape']]),['DO IT']).newJobs,1);assert.equal(sync.queue.stats().queued,2);assert.equal(store.db.prepare('SELECT count(*) n FROM reels').get().n,3);assert.equal(sync.stats().ledger.review,1);}finally{store?.close();rmSync(dir,{recursive:true,force:true})}
+});
+test('missing collection and incomplete transfer cannot modify stored inventory',()=>{
+ const s=new ClassificationStore(':memory:');try{const sync=new CollectionSync(s);sync.apply(snapshot([['one','Bake fresh bread']]),['DO IT']);assert.throws(()=>sync.apply(snapshot([['two','Paint a landscape']],'Other'),['DO IT']));assert.equal(sync.apply({status:'pending'},['DO IT']).newJobs,0);assert.equal(s.db.prepare('SELECT count(*) n FROM reels').get().n,1);}finally{s.close()}
+});
+test('explicit queue allowance defers excess; later refresh schedules deferred and newly enriched review records',()=>{
+ const s=new ClassificationStore(':memory:');try{const sync=new CollectionSync(s),first=snapshot([['one','Bake fresh bread'],['two','Paint a landscape'],['bare','']]);const a=sync.apply(first,['DO IT'],{maxNewJobs:1});assert.equal(a.newJobs,1);assert.equal(a.deferred,1);assert.equal(sync.apply(first,['DO IT'],{maxNewJobs:1}).newJobs,1);const b=sync.apply(snapshot([['bare','Learn to crochet']]),['DO IT']);assert.equal(b.updatedEvidence,1);assert.equal(b.newJobs,1);assert.equal(sync.queue.stats().queued,3);}finally{s.close()}
+});
+test('existing imported URL skipped and completed mock classification never recharged on later export',async()=>{
+ const s=new ClassificationStore(':memory:');try{const sync=new CollectionSync(s);let calls=0;const first=snapshot([['one','Bake fresh bread'],['known','Paint a landscape']]);sync.apply(first,['DO IT'],{knownUrls:[url('known')]});const worker=new Worker(s,sync.queue,{classify:async m=>{calls++;assert.equal(m.collections,undefined);return {model:'mock',input_tokens:10,output_tokens:5,data:{identity:{kind:'actionable',objective:'Bake bread',category:'Cooking'},requirements:{safety:'clear'},progression:{primary_attribute:'manual',jobs:['Baker']},evidence:{}}}}});assert.equal(await worker.runOne(),'completed');assert.equal(sync.apply(snapshot([['one','Bake sourdough bread'],['known','Paint a landscape']]),['DO IT'],{knownUrls:[url('known')]}).newJobs,0);assert.equal(await worker.runOne(),null);assert.equal(calls,1);assert.equal(s.db.prepare('SELECT count(*) n FROM mission_predictions').get().n,1);}finally{s.close()}
+});

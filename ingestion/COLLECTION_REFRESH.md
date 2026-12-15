@@ -67,3 +67,13 @@ A Testing-mode external OAuth refresh token can expire after seven days; owner-o
 
 ### Discover available collections
 If a selected name is not present, `node ingestion/drive-audit.mjs latest USERNAME` (without a collection argument) reports the exact exported collection names, both JSON record counts, overall metadata coverage and unassigned reel count. No captions, individual URLs or credentials are printed. An unknown collection also prints this diagnostic rather than only an error. No automatic import or inference.
+
+## Phase 2b: persistent local sync and classification queue
+Owner reported successful live Drive audit: 245 unique reels, 242 captions, 172 with hashtags, 245 creators, 241 metadata-ready by heuristic, 10 collections; DO IT absent. Proceed with implementation before the all-time export. No live AI requests yet.
+
+```sh
+# Choose an exact collection listed by the audit. Test with a separate local database.
+SIDEBLOOM_DRIVE_OAUTH_JSON="$(cat "$HOME/sidebloom-drive-credentials.json")" node ingestion/collection-sync-cli.mjs refresh data/sidebloom-sync.db iloveyoumaryme "MY HOME"
+node ingestion/collection-sync-cli.mjs stats data/sidebloom-sync.db
+```
+Refresh transactionally upserts selected metadata, records fingerprints and observations, queues eligible new URLs once, leaves missing reels intact and never calls OpenAI. Low-evidence records can become queue candidates after enrichment. Existing predictions and known imported URLs are preserved and not automatically reclassified, even after a caption change. Existing queue entries (including failed jobs) are not reset on refresh. SIDEBLOOM_SYNC_MAX_NEW_JOBS optionally caps new queue entries per refresh (0 unlimited, not a billing cap). A separate explicit worker invocation is required to classify; existing worker uses captions/titles/hashtags, not paid web search. No automated worker, no deployment, and no production durability claim: SQLite requires persistent storage, and the existing free Render service has ephemeral disk. Mobile-known URL delivery, durable hosted storage, owner quotas at inference time and mobile sync/ack remain pending. The CLI does not modify the mobile game save.
