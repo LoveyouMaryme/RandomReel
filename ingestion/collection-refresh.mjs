@@ -50,3 +50,7 @@ export function planRefresh({previous=null,current,collections,knownUrls=[]}){
 export function summarizeRefresh(plan){
  return {collections:plan.collections,coverage:plan.coverage,changes:Object.fromEntries(Object.entries(plan.changes).map(([k,v])=>[k,v.length])),candidates:{metadataReady:plan.ready.length,needsReview:plan.review.length},paidRequests:0,missingAction:'preserve existing adventures'};
 }
+
+export function summarizeInventory(snapshot){
+ return {collections:snapshot.collections.map(name=>({name,reels:snapshot.reels.filter(r=>r.collections?.includes(name)).length})),coverage:coverage(snapshot.reels),unassignedReels:snapshot.reels.filter(r=>!r.collections?.length).length,paidRequests:0};
+}

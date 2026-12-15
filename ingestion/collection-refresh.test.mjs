@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {inventory} from './parser.mjs';
-import {classificationInput,fingerprint,hasEvidence,planRefresh,summarizeRefresh} from './collection-refresh.mjs';
+import {classificationInput,fingerprint,hasEvidence,planRefresh,summarizeRefresh,summarizeInventory} from './collection-refresh.mjs';
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -46,4 +46,9 @@ test('real ZIP reader and JSON reader produce same privacy-safe coverage summary
   const a=audit(json);assert.deepEqual(a,audit(zipPath));assert.equal(a.coverage.total,3);assert.equal(a.coverage.caption,1);assert.equal(a.coverage.hashtags,1);assert.equal(a.coverage.linkOnly,1);assert.equal(a.candidates.metadataReady,1);assert.equal(a.candidates.needsReview,2);assert.equal(a.paidRequests,0);
   assert.doesNotMatch(JSON.stringify(a),/Bake fresh bread|instagram\.com/);
  }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test('inventory discovery lists exact collection names and counts, including unassigned reels',()=>{
+ const current=inventory([doc([media('a','Bake fresh bread')],'Do it!'),[{label_values:[{label:'URL',href:url('b')},{label:'Caption',value:'Paint a landscape'}]}]]);
+ const s=summarizeInventory(current);assert.deepEqual(s.collections,[{name:'Do it!',reels:1}]);assert.equal(s.coverage.total,2);assert.equal(s.unassignedReels,1);assert.equal(s.paidRequests,0);assert.doesNotMatch(JSON.stringify(s),/instagram\.com|Bake fresh bread/);
 });

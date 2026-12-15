@@ -26,15 +26,16 @@ export async function latestSnapshot(source,account){
  const info={exportFolder:snapshot.meta.name,folderCreatedAt:snapshot.meta.createdTime||null};
  if(!snapshot.complete)return {status:'pending',...info};
  if(snapshot.files.reduce((n,f)=>n+Number(f.size),0)>max)throw Error('Saved files exceed combined size limit');
- const docs=[];
+ const docs=[],filesInfo=[];
  for(const name of names){
   const file=snapshot.files.find(f=>f.name===name);
   const data=JSON.parse((await source.download(file)).toString('utf8'));
   if(!Array.isArray(data))throw Error('Unexpected Saved JSON schema');
   docs.push(data);
+  filesInfo.push({name,records:data.length});
  }
  // Re-list after reading both files so an incomplete or replaced snapshot is not accepted.
  const after=chooseSnapshot(await source.list(),source.folders,account);
  if(!after?.complete||after.meta.id!==snapshot.meta.id||after.accountFolder.id!==snapshot.accountFolder.id||snapshot.files.some(f=>!after.files.some(g=>version(f)===version(g))))return {status:'pending',...info};
- return {status:'ready',...info,inventory:inventory(docs)};
+ return {status:'ready',...info,files:filesInfo,inventory:inventory(docs)};
 }

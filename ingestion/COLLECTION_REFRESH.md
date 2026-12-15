@@ -64,3 +64,6 @@ SIDEBLOOM_DRIVE_OAUTH_JSON="$(cat "$HOME/sidebloom-drive-credentials.json")" nod
 ```
 
 A Testing-mode external OAuth refresh token can expire after seven days; owner-only testing is not durable production authorization. This change does not deploy a server or schedule automatic imports. Verify actual filenames and coverage before enabling classification.
+
+### Discover available collections
+If a selected name is not present, `node ingestion/drive-audit.mjs latest USERNAME` (without a collection argument) reports the exact exported collection names, both JSON record counts, overall metadata coverage and unassigned reel count. No captions, individual URLs or credentials are printed. An unknown collection also prints this diagnostic rather than only an error. No automatic import or inference.

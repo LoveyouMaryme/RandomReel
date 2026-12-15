@@ -3,18 +3,25 @@ import {OwnerDriveSource} from './drive-owner-source.mjs';
 import {DriveSource} from './drive-source.mjs';
 import {driveTokenProvider} from './drive-auth.mjs';
 import {readExportBytes} from './io.mjs';
-import {planRefresh,summarizeRefresh} from './collection-refresh.mjs';
+import {planRefresh,summarizeRefresh,summarizeInventory} from './collection-refresh.mjs';
 try{
  const [command,...args]=process.argv.slice(2);
  const getToken=driveTokenProvider();
  const ownerMode=Boolean(process.env.SIDEBLOOM_DRIVE_OAUTH_JSON)&&!process.env.SIDEBLOOM_DRIVE_FOLDER_ID;
- if(ownerMode&&command!=='latest')throw Error('Owner Drive discovery supports latest USERNAME COLLECTION... only');
+ if(ownerMode&&command!=='latest')throw Error('Owner Drive discovery supports latest USERNAME [COLLECTION...] only');
  const source=ownerMode?new OwnerDriveSource({account:args[0],getToken}):new DriveSource({folderId:process.env.SIDEBLOOM_DRIVE_FOLDER_ID,getToken});
  if(command==='latest'){
-  const [account,...collections]=args;if(!account||!collections.length)throw Error('Specify Instagram username and collection(s)');
+  const [account,...collections]=args;if(!account)throw Error('Specify Instagram username');
   const result=await latestSnapshot(source,account);
   if(result.status!=='ready')console.log(JSON.stringify(result,null,2));
-  else console.log(JSON.stringify({status:result.status,exportFolder:result.exportFolder,folderCreatedAt:result.folderCreatedAt,...summarizeRefresh(planRefresh({current:result.inventory,collections}))},null,2));
+  else{
+   const summary={status:result.status,exportFolder:result.exportFolder,folderCreatedAt:result.folderCreatedAt,files:result.files};
+   const unknown=collections.filter(c=>!result.inventory.collections.includes(c));
+   if(!collections.length||unknown.length){
+    console.log(JSON.stringify({...summary,...summarizeInventory(result.inventory),...(unknown.length?{unknownCollections:unknown}: {})},null,2));
+    if(unknown.length)process.exitCode=1;
+   }else console.log(JSON.stringify({...summary,...summarizeRefresh(planRefresh({current:result.inventory,collections}))},null,2));
+  }
  }else{
  const files=await source.list();
  if(command==='list'){
