@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createClassifier,searchReel,createIntakeServer} from './intake-service.mjs';
+import {createClassifier,searchReel,createIntakeServer,parseDailyLimit} from './intake-service.mjs';
 const url='https://www.instagram.com/reel/Example25/';
 const raw={identity:{kind:'actionable',name:'Bake bread',objective:'Bake a loaf'},requirements:{safety:'clear',difficulty:2,active_minutes:{minimum:20,maximum:30}},progression:{primary_attribute:'manual',jobs:['Baker'],skills:['Bread making']},evidence:{}};
 test('bare link resolves exact reel evidence before invoking existing LLM',async()=>{let metadata;const classify=createClassifier({resolve:async()=>({description:'Bake bread from scratch',source:'indexed exact-reel search'}),provider:{classify:async m=>{metadata=m;return {data:raw,model:'test'}}}});const r=await classify({url});assert.equal(r.status,'classified');assert.equal(r.mission.progression.jobs[0],'Baker');assert.match(metadata.description,/Bake bread/);assert.equal(r.url,url)});
@@ -39,3 +39,19 @@ test('health check does not consume quota or invoke inference',async()=>{let cal
  assert.equal((await post('/classify',{url},await enroll(inviteA))).status,200);assert.equal(calls,1);
  },{classify:async()=>{calls++;return {status:'needs_context',url}}})});
 test('revoked invitation cannot enroll or authenticate',async()=>{let token;await withServer(async({enroll})=>{token=await enroll(inviteA)});await withServer(async({post})=>{assert.equal((await post('/beta/enroll',{invite:inviteA})).status,403);assert.equal((await post('/classify',{url},token)).status,401)},{inviteHashes:[digest(inviteB)]})});
+
+test('explicit zero disables both quotas without disabling authentication or caching',async()=>{let calls=0;await withServer(async({post,enroll})=>{
+ const a=await enroll(inviteA);
+ assert.equal((await post('/classify',{url},'invalid')).status,401);
+ for(let i=0;i<12;i++)assert.equal((await post('/classify',{url,text:'context '+i},a)).status,200);
+ assert.equal((await post('/classify',{url,text:'context 11'},a)).status,200);assert.equal(calls,12);
+ },{limit:0,userLimit:0,classify:async({url})=>{calls++;return {status:'needs_context',url}}})});
+test('owner can independently enable global and per-user quotas',async()=>{
+ await withServer(async({post,enroll})=>{const a=await enroll(inviteA),b=await enroll(inviteB);assert.equal((await post('/classify',{url},a)).status,200);assert.equal((await post('/classify',{url,text:'different'},a)).status,429);assert.equal((await post('/classify',{url},b)).status,200)},{limit:0,userLimit:1});
+ await withServer(async({post,enroll})=>{const a=await enroll(inviteA),b=await enroll(inviteB);assert.equal((await post('/classify',{url},a)).status,200);assert.equal((await post('/classify',{url},b)).status,429)},{limit:1,userLimit:0});
+});
+test('quota environment parsing preserves zero, defaults missing settings and rejects invalid values',()=>{
+ assert.equal(parseDailyLimit('0',10,'limit'),0);assert.equal(parseDailyLimit('25',10,'limit'),25);assert.equal(parseDailyLimit(undefined,10,'limit'),10);
+ for(const x of ['', ' ', '-1','1.5','NaN','Infinity','1e3','9007199254740992'])assert.throws(()=>parseDailyLimit(x,10,'limit'));
+});
+test('unlimited still permits only one active classification',async()=>{let release,start;const began=new Promise(r=>{start=r});const gate=new Promise(r=>{release=r});await withServer(async({post,enroll})=>{const a=await enroll(inviteA);const first=post('/classify',{url},a);await began;try{const second=await post('/classify',{url,text:'other'},a);assert.equal(second.status,429);assert.equal((await second.json()).code,'busy')}finally{release();await first}},{limit:0,userLimit:0,classify:async({url})=>{start();await gate;return {status:'needs_context',url}}})});

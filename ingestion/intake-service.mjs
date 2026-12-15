@@ -55,7 +55,14 @@ async function readBody(req){
  let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>40000)throw Object.assign(Error('Request too large'),{status:413})}
  try{return JSON.parse(body)}catch{throw Object.assign(Error('Invalid JSON'),{status:400})}
 }
+// Zero explicitly disables a daily quota; absent settings retain conservative defaults.
+export function parseDailyLimit(value,fallback,name){
+ if(value===undefined)return fallback;
+ if(typeof value!=='string'||!/^\d+$/.test(value.trim())||!Number.isSafeInteger(Number(value)))throw Error(name+' must be a non-negative whole number (0 = unlimited)');
+ return Number(value);
+}
 export function createIntakeServer({secret,inviteHashes=[],classify,limit=10,userLimit=3,now=Date.now}){
+ for(const [name,value] of [['SIDEBLOOM_DAILY_LIMIT',limit],['SIDEBLOOM_USER_DAILY_LIMIT',userLimit]])if(!Number.isSafeInteger(value)||value<0)throw Error(name+' must be a non-negative whole number (0 = unlimited)');
  const auth=createBetaAuth(secret,inviteHashes);
  let windowStart=now(),calls=0,active=false;
  const perUser=new Map(),cache=new Map();
@@ -73,7 +80,7 @@ export function createIntakeServer({secret,inviteHashes=[],classify,limit=10,use
    const key=hash(JSON.stringify([id,url,clean(input.text,2000),Array.isArray(input.taxonomy)?input.taxonomy:[]]));
    if(cache.has(key))return send(200,cache.get(key));
    if(active)return send(429,{error:'Classifier busy',code:'busy'});
-   if(calls>=limit||(perUser.get(id)||0)>=userLimit)return send(429,{error:'Daily import limit reached',code:'limit'});
+   if((limit>0&&calls>=limit)||(userLimit>0&&(perUser.get(id)||0)>=userLimit))return send(429,{error:'Daily import limit reached',code:'limit'});
    active=true;calls++;perUser.set(id,(perUser.get(id)||0)+1);
    try{const result=await classify(input);if(cache.size>=250)cache.delete(cache.keys().next().value);cache.set(key,result);send(200,result)}
    catch{send(502,{error:'Classification temporarily unavailable'})}
@@ -85,6 +92,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const key=process.env.OPENAI_API_KEY,model=process.env.OPENAI_MODEL;
  const provider=new OpenAIProvider(key,model);
  const resolve=url=>searchReel(url,{key,model:process.env.OPENAI_SEARCH_MODEL});
- const server=createIntakeServer({secret:process.env.SIDEBLOOM_INTAKE_TOKEN,inviteHashes:(process.env.SIDEBLOOM_INVITE_HASHES||'').split(',').map(x=>x.trim()).filter(Boolean),classify:createClassifier({provider,resolve}),limit:Number(process.env.SIDEBLOOM_DAILY_LIMIT)||10,userLimit:Number(process.env.SIDEBLOOM_USER_DAILY_LIMIT)||3});
+ const server=createIntakeServer({secret:process.env.SIDEBLOOM_INTAKE_TOKEN,inviteHashes:(process.env.SIDEBLOOM_INVITE_HASHES||'').split(',').map(x=>x.trim()).filter(Boolean),classify:createClassifier({provider,resolve}),limit:parseDailyLimit(process.env.SIDEBLOOM_DAILY_LIMIT,10,'SIDEBLOOM_DAILY_LIMIT'),userLimit:parseDailyLimit(process.env.SIDEBLOOM_USER_DAILY_LIMIT,3,'SIDEBLOOM_USER_DAILY_LIMIT')});
  server.listen(Number(process.env.PORT)||8080,process.env.HOST||'127.0.0.1',()=>console.log('SideBloom intake service listening'));
 }

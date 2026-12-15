@@ -23,9 +23,10 @@ services:
         sync: false
       - key: SIDEBLOOM_INTAKE_TOKEN
         sync: false
+      # Owner-managed values: 0 = unlimited; edit in Render, not source control.
       - key: SIDEBLOOM_DAILY_LIMIT
-        value: "10"
+        sync: false
       - key: SIDEBLOOM_INVITE_HASHES
         sync: false
       - key: SIDEBLOOM_USER_DAILY_LIMIT
-        value: "3"
+        sync: false
