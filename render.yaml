@@ -25,3 +25,7 @@ services:
         sync: false
       - key: SIDEBLOOM_DAILY_LIMIT
         value: "10"
+      - key: SIDEBLOOM_INVITE_HASHES
+        sync: false
+      - key: SIDEBLOOM_USER_DAILY_LIMIT
+        value: "3"

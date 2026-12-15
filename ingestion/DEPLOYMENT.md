@@ -1,33 +1,6 @@
-# SideBloom private beta deployment
-
-The root render.yaml defines one free Render Node web service on feat/quick-save-intake.
-Do not merge this beta branch reference into main unchanged: switch the deployment branch
-to main after PR approval and coordinate the Blueprint configuration with the deployed service.
-
-## Provision
-1. In Render authorize GitHub access to LoveyouMaryme/RandomReel and create a Blueprint
-   from feat/quick-save-intake using render.yaml (or create a Web Service with the same
-   settings). No database is needed for this beta. No paid instance is selected.
-2. Supply OPENAI_API_KEY privately in Render's environment settings, using a restricted
-   project key; GitHub Actions secrets cannot be read or transferred by this service.
-   OPENAI_MODEL is the existing tested classifier model ID. OPENAI_SEARCH_MODEL must
-   be a supported Responses API web-search model ID. Never put a key in source control.
-3. Generate a random private beta token locally (for example openssl rand -hex 32).
-   Set SIDEBLOOM_INTAKE_TOKEN privately in Render; do not reuse the OpenAI key.
-4. Deploy manually and verify GET /health returns {"status":"ok","service":"sidebloom-intake"}.
-   A request to POST /classify without a token must return 401. Neither test uses paid AI.
-5. Configure the deployed HTTPS URL and private beta token once in the app's AI settings.
-   Share one known public reel and inspect the resulting mission or honest needs_context state.
-   Verify the same reel cannot be imported twice. Do not share real user data in CI.
-
-## Boundaries
-Free instances can sleep and restart. The app warms the service via /health before classification.
-The daily limit of 10 calls and concurrency guard are per-process, not durable billing caps;
-restarts reset them. Set provider project budgets and alerts; a production version needs durable
-quotas, user authentication, a persistent queue, and background scheduling.
-The private beta service accepts a shared access token; never compile it into the APK.
-The app currently still needs one developer setup step. For a public release replace this
-with authenticated or invite-based onboarding and a baked-in public HTTPS service URL,
-never an embedded shared secret. Public search can fail to identify the exact reel.
-No Instagram account login, saved-collection scraping or video download is added.
-No live service is provisioned merely by committing this file.
+# SideBloom private beta (Render Free)
+Deploy the root Blueprint on feat/quick-save-intake; switch to main after PR approval before deleting the branch. Keep manual deploys until tests pass.
+The public URL is https://sidebloom-intake-twsh.onrender.com (compiled into the beta app, not a secret). OPENAI_API_KEY, OPENAI_MODEL, OPENAI_SEARCH_MODEL and SIDEBLOOM_INTAKE_TOKEN remain on Render; the latter is a signing key, never an app credential.
+Run node ingestion/create-beta-invites.mjs 5 locally. Save each invitation privately in a password manager and give only one to each tester. Copy only the comma-separated hashes into SIDEBLOOM_INVITE_HASHES in Render. Add SIDEBLOOM_USER_DAILY_LIMIT=3; global SIDEBLOOM_DAILY_LIMIT=10. Deploy after CI succeeds. Do not store codes in GitHub, logs, chat, or the APK. No invite hashes means enrollment is denied. Codes may be reused by the same tester after reinstall; sharing a code shares one quota. Remove a hash and redeploy to revoke access. No public signup.
+Open SideBloom's adventure inbox, join once with your invitation, then share reels normally. SecureStore retains the issued signed per-invite credential. All paid requests use the owner's OpenAI project. Verify GET /health, unauthorized /classify, then one real reel with consent. The free service can sleep; the app wakes it before submitting.
+Limits and exact-request cache are in memory and reset on process restart or the 24-hour window; not hard billing caps or a subscription system. Set provider alerts/budgets; durable quotas, account recovery and centralized public-content cache are required before commercialization. No automatic paid infrastructure. Public search may not find the exact reel; no Instagram login or scraping.

@@ -1,15 +1,21 @@
 import * as SecureStore from 'expo-secure-store';
 import {Directory,File,Paths} from 'expo-file-system';
 import {reelCode,reelUrl} from './intake-core.mjs';
-const settingsKey='sidebloom.intake.service.v1';
+const endpoint='https://sidebloom-intake-twsh.onrender.com';
+const settingsKey='sidebloom.intake.beta.v2';
 const results=new Directory(Paths.document,'sidebloom-intake-results');
-export function validConfig(endpoint,token){
- const url=new URL(endpoint.trim());
- if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||!token.trim()||token.trim().length<24)throw Error('Enter an HTTPS service URL and your private service token.');
- return {endpoint:url.href.replace(/\/$/,''),token:token.trim()};
+export async function loadAIConfig(){const token=await SecureStore.getItemAsync(settingsKey);return token?{endpoint,token}:null}
+export async function enrollBeta(invite){
+ const code=invite.trim().toLowerCase();if(!/^[a-f0-9]{48}$/.test(code))throw Error('Enter the invitation you received.');
+ await ensureServiceReady({endpoint});
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+ try{
+  const r=await fetch(endpoint+'/beta/enroll',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({invite:code}),signal:controller.signal});
+  if(!r.ok)throw Error(r.status===403?'That invitation is not valid.':'Could not join the beta. Try again.');
+  const {token}=await r.json();if(typeof token!=='string'||!(/^[a-f0-9]{64}\.[a-f0-9]{64}$/).test(token))throw Error('Invalid enrollment response');
+  await SecureStore.setItemAsync(settingsKey,token);return {endpoint,token};
+ }finally{clearTimeout(timer)}
 }
-export async function loadAIConfig(){const text=await SecureStore.getItemAsync(settingsKey);return text?JSON.parse(text):null}
-export async function saveAIConfig(endpoint,token){const c=validConfig(endpoint,token);await SecureStore.setItemAsync(settingsKey,JSON.stringify(c));return c}
 export async function clearAIConfig(){await SecureStore.deleteItemAsync(settingsKey)}
 function cache(url){const code=reelCode(url);if(!code)throw Error('Invalid reel');results.create({intermediates:true,idempotent:true});return new File(results,code+'.json')}
 export async function readAIResult(url){try{const f=cache(url);return f.exists?JSON.parse(await f.text()):null}catch{return null}}
@@ -30,7 +36,7 @@ export async function classifyReel(config,item,taxonomy){
  try{
   const labels=Object.entries(taxonomy||{}).flatMap(([kind,values])=>Object.values(values||{}).map(name=>({kind,name}))).slice(0,200);
   const r=await fetch(config.endpoint+'/classify',{method:'POST',headers:{Authorization:'Bearer '+config.token,'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({url:reelUrl(item.url),text:item.text||'',taxonomy:labels})});
-  if(!r.ok)throw Error('Classifier unavailable ('+r.status+'). Tap retry later.');
+  if(!r.ok){const issue=await r.json().catch(()=>({}));throw Object.assign(Error(r.status===429&&issue.code==='limit'?'Daily adventure import limit reached. Try again later.':r.status===401?'Your beta invitation is no longer active. Rejoin the beta.':'Adventure processing is unavailable. Try again later.'),{status:r.status})}
   const result=await r.json();if(result.url!==reelUrl(item.url)||!['classified','needs_context'].includes(result.status))throw Error('Unexpected classification response');
   return result;
  }finally{clearTimeout(timer)}

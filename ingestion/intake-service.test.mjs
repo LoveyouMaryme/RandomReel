@@ -1,11 +1,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {createClassifier,searchReel,createIntakeServer} from './intake-service.mjs';
 const url='https://www.instagram.com/reel/Example25/';
 const raw={identity:{kind:'actionable',name:'Bake bread',objective:'Bake a loaf'},requirements:{safety:'clear',difficulty:2,active_minutes:{minimum:20,maximum:30}},progression:{primary_attribute:'manual',jobs:['Baker'],skills:['Bread making']},evidence:{}};
 test('bare link resolves exact reel evidence before invoking existing LLM',async()=>{let metadata;const classify=createClassifier({resolve:async()=>({description:'Bake bread from scratch',source:'indexed exact-reel search'}),provider:{classify:async m=>{metadata=m;return {data:raw,model:'test'}}}});const r=await classify({url});assert.equal(r.status,'classified');assert.equal(r.mission.progression.jobs[0],'Baker');assert.match(metadata.description,/Bake bread/);assert.equal(r.url,url)});
 test('inaccessible link stays pending without hallucinated classification',async()=>{const classify=createClassifier({provider:{classify:async()=>{throw Error('must not run')}}});assert.equal((await classify({url})).status,'needs_context')});
 test('search result must cite exact reel and have content',async()=>{const result=(citation,text)=>async()=>({ok:true,json:async()=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text,annotations:[{type:'url_citation',url:citation}]}]}]})});assert.equal(await searchReel(url,{key:'x',model:'x',fetcher:result('https://www.instagram.com/reel/Other/','A long description of another reel')}),null);assert.equal(await searchReel(url,{key:'x',model:'x',fetcher:result(url,'UNAVAILABLE')}),null);assert.match((await searchReel(url,{key:'x',model:'x',fetcher:result(url,'An actual tutorial for baking bread from scratch')})).description,/baking bread/)});
-test('endpoint requires bearer token and bounds paid requests',async()=>{const secret='a'.repeat(32);const server=createIntakeServer({secret,limit:1,classify:async()=>({status:'needs_context'})});await new Promise(r=>server.listen(0,'127.0.0.1',r));try{const endpoint='http://127.0.0.1:'+server.address().port+'/classify';const send=token=>fetch(endpoint,{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({url})});assert.equal((await send('wrong')).status,401);assert.equal((await send(secret)).status,200);assert.equal((await send(secret)).status,429)}finally{await new Promise(r=>server.close(r))}});
-
-test('public health check does not call the paid classifier or consume quota',async()=>{const secret='b'.repeat(32);let calls=0;const server=createIntakeServer({secret,limit:1,classify:async()=>{calls++;return {status:'needs_context'}}});await new Promise(r=>server.listen(0,'127.0.0.1',r));try{const base='http://127.0.0.1:'+server.address().port;const health=await fetch(base+'/health');assert.equal(health.status,200);assert.deepEqual(await health.json(),{status:'ok',service:'sidebloom-intake'});assert.equal(calls,0);const result=await fetch(base+'/classify',{method:'POST',headers:{Authorization:'Bearer '+secret},body:JSON.stringify({url})});assert.equal(result.status,200);assert.equal(calls,1)}finally{await new Promise(r=>server.close(r))}});
+const inviteA='a'.repeat(48),inviteB='b'.repeat(48),digest=v=>createHash('sha256').update(v).digest('hex');
+async function withServer(fn,opts={}){
+ const server=createIntakeServer({secret:'s'.repeat(64),inviteHashes:[digest(inviteA),digest(inviteB)],limit:2,userLimit:1,classify:async({url})=>({status:'needs_context',url}),...opts});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const base='http://127.0.0.1:'+server.address().port;
+ const post=(path,body,token)=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
+ const enroll=async invite=>{const res=await post('/beta/enroll',{invite});assert.equal(res.status,200);return (await res.json()).token};
+ try{await fn({base,post,enroll})}finally{await new Promise(r=>server.close(r))}
+}
+test('private invitations issue distinct signed credentials and reject unknown or forged access',async()=>withServer(async({post,enroll})=>{
+ assert.equal((await post('/beta/enroll',{invite:'c'.repeat(48)})).status,403);
+ const a=await enroll(inviteA),b=await enroll(inviteB);assert.notEqual(a,b);assert.equal(a,await enroll(inviteA));
+ assert.equal((await post('/classify',{url},'s'.repeat(64))).status,401);
+ assert.equal((await post('/classify',{url},a.slice(0,65)+'0'.repeat(64))).status,401);
+ assert.equal((await post('/classify',{url},a)).status,200);
+}));
+test('per-user and global limits protect paid inference; exact retries are cached',async()=>{let calls=0;await withServer(async({post,enroll})=>{
+ const a=await enroll(inviteA),b=await enroll(inviteB);
+ assert.equal((await post('/classify',{url},a)).status,200);
+ assert.equal((await post('/classify',{url},a)).status,200);assert.equal(calls,1);
+ assert.equal((await post('/classify',{url,text:'new context'},a)).status,429);
+ assert.equal((await post('/classify',{url},b)).status,200);assert.equal(calls,2);
+ },{classify:async({url})=>{calls++;return {status:'needs_context',url}}})});
+test('global budget blocks another beta user even with individual allowance',async()=>withServer(async({post,enroll})=>{
+ const a=await enroll(inviteA),b=await enroll(inviteB);assert.equal((await post('/classify',{url},a)).status,200);
+ assert.equal((await post('/classify',{url},b)).status,429);
+},{limit:1,userLimit:3}));
+test('health check does not consume quota or invoke inference',async()=>{let calls=0;await withServer(async({base,post,enroll})=>{
+ const health=await fetch(base+'/health');assert.deepEqual(await health.json(),{status:'ok',service:'sidebloom-intake'});assert.equal(calls,0);
+ assert.equal((await post('/classify',{url},await enroll(inviteA))).status,200);assert.equal(calls,1);
+ },{classify:async()=>{calls++;return {status:'needs_context',url}}})});
+test('revoked invitation cannot enroll or authenticate',async()=>{let token;await withServer(async({enroll})=>{token=await enroll(inviteA)});await withServer(async({post})=>{assert.equal((await post('/beta/enroll',{invite:inviteA})).status,403);assert.equal((await post('/classify',{url},token)).status,401)},{inviteHashes:[digest(inviteB)]})});

@@ -1,5 +1,5 @@
 import {createServer} from 'node:http';
-import {timingSafeEqual} from 'node:crypto';
+import {timingSafeEqual,createHash,createHmac} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {canonical} from './parser.mjs';
 import {OpenAIProvider} from './provider.mjs';
@@ -41,29 +41,50 @@ export function createClassifier({provider,resolve=async()=>null}){
   return {status:'classified',url:normalized,mission,model:result.model,source:resolved?.source||'user-shared description',source_url:normalized};
  };
 }
-function authorized(actual,secret){const a=Buffer.from(actual||''),b=Buffer.from('Bearer '+secret);return a.length===b.length&&timingSafeEqual(a,b)}
-export function createIntakeServer({secret,classify,limit=40,now=Date.now}){
+const hash=v=>createHash('sha256').update(v).digest('hex');
+const same=(a,b)=>{const x=Buffer.from(a||''),y=Buffer.from(b||'');return x.length===y.length&&timingSafeEqual(x,y)};
+export function createBetaAuth(secret,inviteHashes=[]){
  if(typeof secret!=='string'||secret.length<24)throw Error('Set a strong SIDEBLOOM_INTAKE_TOKEN');
+ const allowed=new Set(inviteHashes);
+ if(allowed.size>5||[...allowed].some(x=>!/^[a-f0-9]{64}$/.test(x)))throw Error('Configure at most five valid beta invite hashes');
+ const signature=id=>createHmac('sha256',secret).update('sidebloom-beta-v1:'+id).digest('hex');
+ return {redeem:code=>{if(typeof code!=='string'||!/^[a-f0-9]{48}$/.test(code))return null;const id=hash(code);return allowed.has(id)?id+'.'+signature(id):null},
+ identify:authorization=>{const match=/^Bearer ([a-f0-9]{64})\.([a-f0-9]{64})$/.exec(authorization||'');return match&&allowed.has(match[1])&&same(match[2],signature(match[1]))?match[1]:null}};
+}
+async function readBody(req){
+ let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>40000)throw Object.assign(Error('Request too large'),{status:413})}
+ try{return JSON.parse(body)}catch{throw Object.assign(Error('Invalid JSON'),{status:400})}
+}
+export function createIntakeServer({secret,inviteHashes=[],classify,limit=10,userLimit=3,now=Date.now}){
+ const auth=createBetaAuth(secret,inviteHashes);
  let windowStart=now(),calls=0,active=false;
+ const perUser=new Map(),cache=new Map();
  return createServer(async(req,res)=>{
-  const send=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
+  const send=(status,data)=>{if(!res.writableEnded){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))}};
   if(req.method==='GET'&&req.url==='/health')return send(200,{status:'ok',service:'sidebloom-intake'});
+  if(req.method==='POST'&&req.url==='/beta/enroll'){
+   try{const input=await readBody(req);const token=auth.redeem(input?.invite);return token?send(200,{token}):send(403,{error:'Invalid beta invitation'})}catch(e){return send(e.status||400,{error:'Invalid invitation request'})}
+  }
   if(req.method!=='POST'||req.url!=='/classify')return send(404,{error:'Not found'});
-  if(!authorized(req.headers.authorization,secret))return send(401,{error:'Unauthorized'});
-  if(now()-windowStart>=86400000){calls=0;windowStart=now()}
-  if(active||calls>=limit)return send(429,{error:'Classifier busy or daily limit reached'});
-  active=true;
+  const id=auth.identify(req.headers.authorization);if(!id)return send(401,{error:'Unauthorized'});
   try{
-   let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>40000){send(413,{error:'Request too large'});return}}
-   let input;try{input=JSON.parse(body);canonical(input.url)}catch{return send(400,{error:'Expected an Instagram reel URL'})}
-   calls++;const result=await classify(input);send(200,result);
-  }catch{send(502,{error:'Classification temporarily unavailable'})}finally{active=false}
+   const input=await readBody(req);let url;try{url=canonical(input.url);if(!url)throw Error()}catch{return send(400,{error:'Expected an Instagram reel URL'})}
+   if(now()-windowStart>=86400000){calls=0;windowStart=now();perUser.clear();cache.clear()}
+   const key=hash(JSON.stringify([id,url,clean(input.text,2000),Array.isArray(input.taxonomy)?input.taxonomy:[]]));
+   if(cache.has(key))return send(200,cache.get(key));
+   if(active)return send(429,{error:'Classifier busy',code:'busy'});
+   if(calls>=limit||(perUser.get(id)||0)>=userLimit)return send(429,{error:'Daily import limit reached',code:'limit'});
+   active=true;calls++;perUser.set(id,(perUser.get(id)||0)+1);
+   try{const result=await classify(input);if(cache.size>=250)cache.delete(cache.keys().next().value);cache.set(key,result);send(200,result)}
+   catch{send(502,{error:'Classification temporarily unavailable'})}
+   finally{active=false}
+  }catch(e){send(e.status||400,{error:'Invalid classification request'})}
  });
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const key=process.env.OPENAI_API_KEY,model=process.env.OPENAI_MODEL;
  const provider=new OpenAIProvider(key,model);
  const resolve=url=>searchReel(url,{key,model:process.env.OPENAI_SEARCH_MODEL});
- const server=createIntakeServer({secret:process.env.SIDEBLOOM_INTAKE_TOKEN,classify:createClassifier({provider,resolve}),limit:Number(process.env.SIDEBLOOM_DAILY_LIMIT)||40});
+ const server=createIntakeServer({secret:process.env.SIDEBLOOM_INTAKE_TOKEN,inviteHashes:(process.env.SIDEBLOOM_INVITE_HASHES||'').split(',').map(x=>x.trim()).filter(Boolean),classify:createClassifier({provider,resolve}),limit:Number(process.env.SIDEBLOOM_DAILY_LIMIT)||10,userLimit:Number(process.env.SIDEBLOOM_USER_DAILY_LIMIT)||3});
  server.listen(Number(process.env.PORT)||8080,process.env.HOST||'127.0.0.1',()=>console.log('SideBloom intake service listening'));
 }
