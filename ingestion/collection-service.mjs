@@ -1,0 +1,31 @@
+import {createServer} from 'node:http';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DriveBackup} from './drive-backup.mjs';
+import {driveTokenProvider} from './drive-auth.mjs';
+import {ClassificationStore} from './classification-store.mjs';
+import {OpenAIProvider} from './provider.mjs';
+import {runCollectionSmoke} from './collection-smoke.mjs';
+
+let status='disabled';
+const server=createServer((req,res)=>{
+ res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');
+ if(req.method==='GET'&&req.url==='/health'){res.writeHead(200);res.end(JSON.stringify({status:'ok',service:'sidebloom-collection',smoke:status}));}
+ else{res.writeHead(404);res.end(JSON.stringify({error:'Not found'}));}
+});
+async function smoke(){
+ const smokeId=process.env.SIDEBLOOM_COLLECTION_SMOKE_ID;
+ if(!smokeId||process.env.SIDEBLOOM_ENABLE_PAID_CLASSIFICATION!=='1')return;
+ status='running';let dir,store;
+ try{
+  const provider=new OpenAIProvider(process.env.OPENAI_API_KEY,process.env.OPENAI_MODEL);
+  const cloud=new DriveBackup({getToken:driveTokenProvider()}),folder=await cloud.folder();
+  dir=mkdtempSync(join(tmpdir(),'sidebloom-smoke-'));const path=join(dir,'sidebloom.db');
+  const head=await cloud.restore(folder,path);store=new ClassificationStore(path);
+  const result=await runCollectionSmoke({store,cloud,folder,head,provider,smokeId});
+  status=result.status;console.log('SideBloom collection smoke: '+JSON.stringify(result));
+ }catch{status='failed';console.error('SideBloom collection smoke failed; inspect storage and authorization before retrying. No automatic retry.');}
+ finally{store?.close();if(dir)rmSync(dir,{recursive:true,force:true});}
+}
+server.listen(Number(process.env.PORT)||8080,process.env.HOST||'0.0.0.0',()=>{console.log('SideBloom collection service listening');void smoke()});
