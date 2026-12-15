@@ -15,3 +15,5 @@ test('complete actionable LLM result joins roulette with multiple jobs and skill
  const s=empty();assert.ok(autoEligible(result));assert.ok(addClassifiedAdventure(s,result));assert.equal(eligible(s).length,1);assert.equal(s.reels[0].mission.progression.job_ids.length,2);assert.equal(addClassifiedAdventure(s,result),false);assert.equal(draftFromPrediction({url:result.url},result).title,'Bake bread');
  result.mission.requirements.safety='review_required';assert.equal(autoEligible(result),false);assert.throws(()=>addClassifiedAdventure(s,result));result.mission.requirements.safety='clear';result.mission.requirements.active_minutes=null;assert.equal(autoEligible(result),false);
 });
+
+test('mobile Instagram share links canonicalize to the same reel',()=>{assert.equal(reelUrl('https://m.instagram.com/reel/Ab_c-1/?igsh=private'),'https://www.instagram.com/reel/Ab_c-1/');assert.equal(reelUrl('https://m.instagram.com.evil.test/reel/abc/'),null)});

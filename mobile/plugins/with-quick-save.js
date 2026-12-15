@@ -5,7 +5,7 @@ module.exports=function withQuickSave(config){
   const app=c.modResults.manifest.application[0];app.activity=app.activity||[];
   const name='.QuickSaveActivity';
   app.activity=app.activity.filter(a=>a.$['android:name']!==name);
-  app.activity.push({$:{'android:name':name,'android:exported':'true','android:label':'SideBloom','android:theme':'@android:style/Theme.NoDisplay','android:noHistory':'true','android:excludeFromRecents':'true','android:taskAffinity':''},'intent-filter':[{action:[{$:{'android:name':'android.intent.action.SEND'}}],category:[{$:{'android:name':'android.intent.category.DEFAULT'}}],data:[{$:{'android:mimeType':'text/plain'}}]}]});
+  app.activity.push({$:{'android:name':name,'android:exported':'true','android:label':'SideBloom','android:icon':'@mipmap/ic_launcher','android:theme':'@android:style/Theme.NoDisplay','android:noHistory':'true','android:excludeFromRecents':'true','android:taskAffinity':''},'intent-filter':[{action:[{$:{'android:name':'android.intent.action.SEND'}}],category:[{$:{'android:name':'android.intent.category.DEFAULT'}}],data:[{$:{'android:mimeType':'text/plain'}}]}]});
   return c;
  });
  return withDangerousMod(config,['android',async c=>{

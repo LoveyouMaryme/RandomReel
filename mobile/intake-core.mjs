@@ -1,5 +1,5 @@
 export const HOBBIES=[['social','Social'],['physical','Physical'],['creative','Creativity'],['intellectual','Mind'],['manual','Hands']];
-const pattern=/https:\/\/(?:www\.)?instagram\.com\/reels?\/([A-Za-z0-9_-]{1,64})(?=[/?#\s]|$)/i;
+const pattern=/https:\/\/(?:(?:www|m)\.)?instagram\.com\/reels?\/([A-Za-z0-9_-]{1,64})(?=[/?#\s]|$)/i;
 export const reelCode=text=>typeof text==='string'?text.match(pattern)?.[1]||null:null;
 export const reelUrl=text=>{const c=reelCode(text);return c?'https://www.instagram.com/reel/'+c+'/':null};
 export const isCustom=url=>typeof url==='string'&&url.startsWith('sidebloom://adventure/');

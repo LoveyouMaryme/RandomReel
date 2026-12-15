@@ -79,8 +79,17 @@ adb push "$RUNNER_TEMP/randomreel-fixture.db" /data/local/tmp/randomreel-fixture
 adb shell "cat /data/local/tmp/randomreel-fixture.db > '$db' && rm -f '$db-wal' '$db-shm' '$db-journal' /data/local/tmp/randomreel-fixture.db"
 # Exercise the exported share receiver on the installed release APK.
 adb shell cmd package query-activities --brief -a android.intent.action.SEND -t text/plain | grep -q 'com.randomreel.app/.QuickSaveActivity'
+# Start from another task with SideBloom stopped, as a real external share would.
+adb shell input keyevent KEYCODE_HOME
+adb shell am force-stop com.randomreel.app
 adb shell am start -W -a android.intent.action.SEND -t text/plain -n com.randomreel.app/.QuickSaveActivity --es android.intent.extra.TEXT 'https://www.instagram.com/reel/SideBloomTest25/?igsh=synthetic'
-adb shell am start -W -a android.intent.action.SEND -t text/plain -n com.randomreel.app/.QuickSaveActivity --es android.intent.extra.TEXT 'https://instagram.com/reels/SideBloomTest25/'
+sleep 1
+adb shell dumpsys window > visual-results/quick-save-return-window.txt
+if sidebloom_focus "$(cat visual-results/quick-save-return-window.txt)"; then
+  echo 'Quick Save unexpectedly opened the main SideBloom activity' >&2
+  exit 1
+fi
+adb shell am start -W -a android.intent.action.SEND -t text/plain -n com.randomreel.app/.QuickSaveActivity --es android.intent.extra.TEXT 'https://m.instagram.com/reels/SideBloomTest25/'
 inbox=/data/user/0/com.randomreel.app/files/sidebloom-intake
 adb shell "cat '$inbox/SideBloomTest25.json'" | tr -d '\r' > visual-results/quick-save.json
 node -e 'const a=require("./visual-results/quick-save.json");if(a.url!=="https://www.instagram.com/reel/SideBloomTest25/")process.exit(1)'

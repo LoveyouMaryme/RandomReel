@@ -1,6 +1,7 @@
 package com.randomreel.app;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ClipData;
 import android.os.Bundle;
 import android.util.AtomicFile;
 import android.widget.Toast;
@@ -13,7 +14,7 @@ import org.json.JSONObject;
 /** No React startup, no network, no navigation into the main activity. */
 public final class QuickSaveActivity extends Activity {
     private static final Pattern REEL = Pattern.compile(
-        "https://(?:www\\.)?instagram\\.com/reels?/([A-Za-z0-9_-]{1,64})(?=[/?#\\s]|$)", Pattern.CASE_INSENSITIVE);
+        "https://(?:(?:www|m)\\.)?instagram\\.com/reels?/([A-Za-z0-9_-]{1,64})(?=[/?#\\s]|$)", Pattern.CASE_INSENSITIVE);
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         try {
@@ -21,6 +22,17 @@ public final class QuickSaveActivity extends Activity {
             if (!Intent.ACTION_SEND.equals(intent.getAction())) return;
             CharSequence extra = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
             String text = extra == null ? "" : extra.toString();
+            // Some share sheets provide the text as ClipData rather than EXTRA_TEXT.
+            if (text.trim().isEmpty()) {
+                ClipData clip = intent.getClipData();
+                if (clip != null && clip.getItemCount() > 0) {
+                    ClipData.Item item = clip.getItemAt(0);
+                    CharSequence shared = item.getText();
+                    if (shared != null) text = shared.toString();
+                    else if (item.getUri() != null && "https".equalsIgnoreCase(item.getUri().getScheme()))
+                        text = item.getUri().toString();
+                }
+            }
             if (text.length() > 32000) text = text.substring(0, 32000);
             Matcher matcher = REEL.matcher(text);
             if (!matcher.find()) { toast("No Instagram reel link found"); return; }
