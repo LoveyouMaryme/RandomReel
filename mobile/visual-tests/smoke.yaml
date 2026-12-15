@@ -14,9 +14,25 @@ name: RandomReel visual smoke journey
 - assertVisible: "Your journal"
 - assertVisible: "XP earned"
 - takeScreenshot: journal-list
-- tapOn: "Gallery view"
-- assertVisible: "List view"
+- tapOn:
+    id: journal-hobby-manual
+- assertVisible: "No matching memories"
+- tapOn:
+    id: journal-hobby-creative
+- assertVisible: "Open Paint a watercolor"
+- tapOn:
+    id: journal-view-gallery
+- assertVisible: "Timeline view"
+- assertVisible: "Open Paint a watercolor"
 - takeScreenshot: journal-gallery
+- tapOn:
+    id: journal-hobby-all
+- tapOn:
+    id: journal-search
+- inputText: "missing adventure"
+- hideKeyboard
+- assertVisible: "No matching memories"
+- tapOn: "Clear search"
 - tapOn: "Open Paint a watercolor"
 - assertVisible: "Little moments"
 - takeScreenshot: journal-detail
