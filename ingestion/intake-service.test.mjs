@@ -25,7 +25,7 @@ test('operator smoke: live search and authenticated classification', {
   const token=await enroll(inviteA);
   const res=await post('/classify',{url,text:'Make a simple origami paper boat by folding one sheet of paper.'},token);
   const result=await res.json();
-  const report=events.map(({event,stage,code,status,reason,result})=>({event,stage,code,status,reason,result}));
+  const report=events.map(({event,stage,code,status,reason,result,providerCode,providerType,parameter})=>({event,stage,code,status,reason,result,providerCode,providerType,parameter}));
   console.log('SideBloom live smoke '+JSON.stringify({status:res.status,result:result.status,events:report}));
   // Keep provider outages from breaking deployment; the operator reads the report.
  },{classify:classifier,log});
