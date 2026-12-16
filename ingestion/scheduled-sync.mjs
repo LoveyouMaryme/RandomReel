@@ -1,0 +1,61 @@
+import {CumulativeExports} from './cumulative-exports.mjs';
+import {CollectionSync} from './collection-sync.mjs';
+import {classifyCloud} from './cloud-classification.mjs';
+import {select} from './parser.mjs';
+export const SYNC_ZONE='America/Toronto';
+const dateFormat=new Intl.DateTimeFormat('en-CA',{timeZone:SYNC_ZONE,year:'numeric',month:'2-digit',day:'2-digit'});
+const timeFormat=new Intl.DateTimeFormat('en-GB',{timeZone:SYNC_ZONE,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+export function localDay(now){const p=Object.fromEntries(dateFormat.formatToParts(now).map(x=>[x.type,x.value]));return [p.year,p.month,p.day].join('-');}
+export function nextSync(now=new Date()){
+ // Scan UTC hours rather than hard-coding an offset. 22:00 Toronto never falls in a DST gap.
+ const start=Math.floor(now.getTime()/3600000)*3600000+3600000;
+ for(let i=0;i<27;i++){const t=new Date(start+i*3600000);if(timeFormat.format(t)==='22:00')return t.toISOString();}
+ throw Error('Unable to determine next scheduled synchronization');
+}
+export function settings(env=process.env){
+ const account=env.SIDEBLOOM_SYNC_ACCOUNT;
+ if(!/^[A-Za-z0-9._]{1,30}$/.test(account||''))throw Error('Configure SIDEBLOOM_SYNC_ACCOUNT');
+ let collections;try{collections=JSON.parse(env.SIDEBLOOM_SYNC_COLLECTIONS_JSON||'[]')}catch{throw Error('Invalid collection configuration')}
+ if(!Array.isArray(collections)||!collections.length||collections.some(c=>typeof c!=='string'||!c.trim()))throw Error('Configure SIDEBLOOM_SYNC_COLLECTIONS_JSON with exact selected collection names');
+ const raw=env.SIDEBLOOM_SYNC_DAILY_AI_LIMIT||'0';
+ if(!/^\d+$/.test(raw)||Number(raw)>10)throw Error('Daily AI limit must be 0–10');
+ return {account:account.toLowerCase(),collections:[...new Set(collections)],dailyLimit:Number(raw)};
+}
+function schema(db){db.exec("CREATE TABLE IF NOT EXISTS scheduled_sync_runs(id INTEGER PRIMARY KEY,account TEXT NOT NULL,finished_at TEXT NOT NULL,summary TEXT NOT NULL); CREATE TABLE IF NOT EXISTS scheduled_sync_budget(account TEXT NOT NULL,day TEXT NOT NULL,reserved INTEGER NOT NULL,PRIMARY KEY(account,day));");}
+export function syncStatus(db,account,now=new Date()){
+ schema(db);
+ const row=db.prepare('SELECT finished_at,summary FROM scheduled_sync_runs WHERE account=? ORDER BY id DESC LIMIT 1').get(account.toLowerCase());
+ const used=db.prepare('SELECT reserved FROM scheduled_sync_budget WHERE account=? AND day=?').get(account.toLowerCase(),localDay(now))?.reserved||0;
+ return {lastSuccessfulSync:row?.finished_at||null,lastSummary:row?JSON.parse(row.summary):null,nextScheduledSync:nextSync(now),timezone:SYNC_ZONE,automaticOnLaunch:false,aiAttemptsReservedToday:used};
+}
+// Only the scheduled/manual workflow should write the cloud DB once enabled.
+// A paid attempt consumes a durable daily reservation before the provider call.
+// Manual and scheduled runs share the same local-date budget.
+export async function scheduledSync({store,cloud,folder,head,source,config,provider=null,clock=()=>new Date()}){
+ const {account,collections,dailyLimit}=config,db=store.db;
+ if(!Number.isInteger(dailyLimit)||dailyLimit<0||dailyLimit>10)throw Error('Invalid daily AI limit');
+ if(dailyLimit&&!provider)throw Error('AI provider configuration required for a positive daily limit');
+ schema(db);
+ const result=await new CumulativeExports(db).refresh(source,account);
+ if(result.status!=='ready')throw Error('No complete export inventory available; no classification attempted');
+ const sync=new CollectionSync(store),refresh=sync.apply(result,collections);
+ const day=localDay(clock()),budget=db.prepare('SELECT reserved FROM scheduled_sync_budget WHERE account=? AND day=?'),used=budget.get(account,day)?.reserved||0;
+ const allowedUrls=select(result.inventory,collections).map(r=>r.url);
+ head=await cloud.save(folder,db,head);
+ let ai={attempted:0,completed:0,failed:0,interrupted:0};
+ const limit=Math.max(0,dailyLimit-used);
+ if(limit){
+  const reserve=db.prepare('INSERT INTO scheduled_sync_budget(account,day,reserved) VALUES (?,?,1) ON CONFLICT(account,day) DO UPDATE SET reserved=reserved+1');
+  ai=await classifyCloud({store,cloud,folder,head,provider,limit,allowedUrls,beforeAttempt:()=>{
+   if(localDay(clock())!==day|| (budget.get(account,day)?.reserved||0)>=dailyLimit)throw Error('Daily classification allowance exhausted');
+   reserve.run(account,day);
+  }});
+  // Resolve the checkpoint by actual head rather than inventing a generation object.
+  head=await cloud.head(folder);
+  if(head?.generation!==ai.generation)throw Error('Cloud state changed during classification');
+ }
+ const summary={exports:result.exports,refresh,ai:{attempted:ai.attempted,completed:ai.completed,failed:ai.failed,interrupted:ai.interrupted},dailyLimit,queue:sync.queue.stats()};
+ if(!ai.failed&&!ai.interrupted)db.prepare('INSERT INTO scheduled_sync_runs(account,finished_at,summary) VALUES (?,?,?)').run(account,clock().toISOString(),JSON.stringify(summary));
+ head=await cloud.save(folder,db,head);
+ return {status:ai.failed||ai.interrupted?'needs_attention':'ready',generation:head.generation,...summary,...syncStatus(db,account,clock())};
+}
