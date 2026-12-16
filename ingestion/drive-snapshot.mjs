@@ -43,5 +43,5 @@ export async function latestSnapshot(source,account){
  // Re-list after reading both files so an incomplete or replaced snapshot is not accepted.
  const after=chooseSnapshot(await source.list(),source.folders,account);
  if(!after?.complete||after.meta.id!==snapshot.meta.id||after.accountFolder.id!==snapshot.accountFolder.id||snapshot.files.some(f=>!after.files.some(g=>version(f)===version(g))))return {status:'pending',...info};
- return {status:'ready',...info,files:filesInfo,inventory:inventory(docs)};
+ return {status:'ready',...info,...data};
 }
