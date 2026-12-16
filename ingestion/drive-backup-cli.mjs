@@ -8,11 +8,12 @@ import {CollectionSync} from './collection-sync.mjs';
 import {OwnerDriveSource} from './drive-owner-source.mjs';
 import {classifyCloud} from './cloud-classification.mjs';
 import {OpenAIProvider} from './provider.mjs';
-import {latestSnapshot} from './drive-snapshot.mjs';
+import {CumulativeExports} from './cumulative-exports.mjs';
+import {summarizeInventory} from './collection-refresh.mjs';
 let store,dir;
 try{
  const [command,account,...collections]=process.argv.slice(2);
- if(!['init','stats','refresh','work'].includes(command)||command==='refresh'&&(!account||!collections.length))throw Error('Usage: node ingestion/drive-backup-cli.mjs init | stats | refresh USERNAME COLLECTION... | work LIMIT');
+ if(!['init','stats','refresh','work','collections'].includes(command)||(command==='refresh'&&(!account||!collections.length)||command==='collections'&&!account))throw Error('Usage: node ingestion/drive-backup-cli.mjs init | stats | collections USERNAME | refresh USERNAME COLLECTION... | work LIMIT');
  if(!process.env.SIDEBLOOM_DRIVE_OAUTH_JSON)throw Error('Owner OAuth with drive.readonly and drive.file required');
  const getToken=driveTokenProvider(),cloud=new DriveBackup({getToken});
  const folder=await cloud.folder({initialize:command==='init'});
@@ -33,14 +34,18 @@ try{
    console.log(JSON.stringify(await classifyCloud({store,cloud,folder,head,provider,limit}),null,2));
   }
   else{
-   const result=await latestSnapshot(new OwnerDriveSource({account,getToken}),account);
-   if(result.status!=='ready')console.log(JSON.stringify({status:result.status,paidRequests:0,generation:head.generation}));
+   const result=await new CumulativeExports(store.db).refresh(new OwnerDriveSource({account,getToken,allExports:true}),account);
+   if(result.status!=='ready')console.log(JSON.stringify({status:result.status,exports:result.exports,paidRequests:0,generation:head.generation}));
+   else if(command==='collections'){
+    if(result.exports.newlyProcessed)head=await cloud.save(folder,store.db,head);
+    console.log(JSON.stringify({status:result.status,exports:result.exports,...summarizeInventory(result.inventory),generation:head.generation},null,2));
+   }
    else{
     const raw=process.env.SIDEBLOOM_SYNC_MAX_NEW_JOBS;
     if(raw!==undefined&&!/^\d+$/.test(raw))throw Error('Invalid SIDEBLOOM_SYNC_MAX_NEW_JOBS');
     const summary=sync.apply(result,collections,{maxNewJobs:raw===undefined?0:Number(raw)});
     head=await cloud.save(folder,store.db,head);
-    console.log(JSON.stringify({...summary,generation:head.generation},null,2));
+    console.log(JSON.stringify({...summary,exports:result.exports,generation:head.generation},null,2));
    }
   }
  }

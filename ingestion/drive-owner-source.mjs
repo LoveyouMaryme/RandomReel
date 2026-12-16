@@ -5,9 +5,9 @@ const validId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{8,200}$/.test(x)&&x!=='roo
 // Owner explicitly authorized the dedicated Drive. Only discover top-level
 // Meta folders, then inspect the selected account's Saved subtree.
 export class OwnerDriveSource extends DriveSource{
- constructor({account,...opts}){
+ constructor({account,allExports=false,...opts}){
   if(!/^[A-Za-z0-9._]{1,30}$/.test(account||''))throw Error('Specify the Instagram username');
-  super({...opts,folderId:'placeholder_root'});this.account=account.toLowerCase();
+  super({...opts,folderId:'placeholder_root'});this.account=account.toLowerCase();this.allExports=allExports;this.exportRoots=new Map();
  }
  async children(parent,filter){
   const files=[];let pageToken;
@@ -20,25 +20,33 @@ export class OwnerDriveSource extends DriveSource{
   throw Error('Drive listing exceeds page limit');
  }
  async list(){
-  this.listed=new Map();this.folders=new Map();
+  this.listed=new Map();this.folders=new Map();this.exportRoots=new Map();
   const root=await(await this.request('files/root',{fields:'id,mimeType,trashed'})).json();
   if(!validId(root.id)||root.mimeType!==FOLDER||root.trashed)throw Error('Dedicated Drive root unavailable');
   const folders=async(id,query)=>(await this.children(id,"mimeType = '"+FOLDER+"' and ("+query+")")).filter(f=>f.mimeType===FOLDER);
   const roots=(await folders(root.id,"name contains 'meta-'")).filter(f=>META.test(f.name)).sort((a,b)=>String(b.createdTime||'').localeCompare(String(a.createdTime||''))||b.name.localeCompare(a.name));
+  this.driveRoot=root.id;
   for(const meta of roots){
    const accounts=(await folders(meta.id,"name contains 'instagram-"+this.account+"-'")).filter(f=>f.name?.toLowerCase().startsWith('instagram-'+this.account+'-'));
    if(!accounts.length)continue;
    if(accounts.length!==1)throw Error('Ambiguous Instagram account export');
    const account=accounts[0];this.folderId=meta.id;this.folders.set(meta.id,meta);this.folders.set(account.id,account);
    const activity=(await folders(account.id,"name = 'your_instagram_activity'")).filter(f=>f.name==='your_instagram_activity');
-   if(activity.length!==1)return [];
+   if(activity.length!==1){if(this.allExports)continue;return [];}
    this.folders.set(activity[0].id,activity[0]);
    const saved=(await folders(activity[0].id,"name = 'saved'")).filter(f=>f.name==='saved');
-   if(saved.length!==1)return [];
+   if(saved.length!==1){if(this.allExports)continue;return [];}
    this.folders.set(saved[0].id,saved[0]);
    const files=(await this.children(saved[0].id,"name = 'saved_posts.json' or name = 'saved_collections.json'")).filter(f=>['saved_posts.json','saved_collections.json'].includes(f.name)&&!f.mimeType?.startsWith('application/vnd.google-apps.')&&/^\d+$/.test(f.size||'')&&Number.isSafeInteger(Number(f.size))&&f.version&&/^[a-f0-9]{32}$/i.test(f.md5Checksum||''));
-   this.listed=new Map(files.map(f=>[f.id,f]));return files;
+   for(const f of files){this.listed.set(f.id,f);this.exportRoots.set(f.id,meta.id);}
+   if(!this.allExports)return files;
   }
-  return [];
+  return [...this.listed.values()];
+ }
+ async download(file){
+  const root=this.exportRoots.get(file?.id);if(!root)throw Error('Export must be listed first');
+  const meta=await this.metadata(root);if(meta.id!==root||meta.trashed||meta.mimeType!==FOLDER||!META.test(meta.name)||meta.parents?.length!==1||meta.parents[0]!==this.driveRoot)throw Error('Meta export moved outside dedicated Drive root');
+  // Downloads are intentionally sequential; the inherited reader validates each file against its own export root.
+  this.folderId=root;return super.download(file);
  }
 }
