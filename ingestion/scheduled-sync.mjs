@@ -28,6 +28,11 @@ export function syncStatus(db,account,now=new Date()){
  const used=db.prepare('SELECT reserved FROM scheduled_sync_budget WHERE account=? AND day=?').get(account.toLowerCase(),localDay(now))?.reserved||0;
  return {lastSuccessfulSync:row?.finished_at||null,lastSummary:row?JSON.parse(row.summary):null,nextScheduledSync:nextSync(now),timezone:SYNC_ZONE,automaticOnLaunch:false,aiAttemptsReservedToday:used};
 }
+// Limit pending counts to this refresh's selected reels. No URLs are returned.
+class QueueSelectionCounts{
+ constructor(db,urls){this.db=db;this.urls=urls;}
+ counts(){const out={queued:0,processing:0,failed:0,completed:0};for(const row of this.db.prepare('SELECT status,count(*) n FROM classification_queue WHERE reel_url IN (SELECT value FROM json_each(?)) GROUP BY status').all(JSON.stringify(this.urls)))out[row.status]=row.n;return out;}
+}
 // Only the scheduled/manual workflow should write the cloud DB once enabled.
 // A paid attempt consumes a durable daily reservation before the provider call.
 // Manual and scheduled runs share the same local-date budget.
@@ -46,6 +51,8 @@ export async function scheduledSync({store,cloud,folder,head,source,config,provi
  onStage('checkpoint');
  head=await cloud.save(folder,db,head);
  onStage('classification');
+ const usageExists=()=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='classification_usage'").get();
+ const usageStart=usageExists()?db.prepare('SELECT coalesce(max(id),0) id FROM classification_usage').get().id:0;
  let ai={attempted:0,completed:0,failed:0,interrupted:0};
  const limit=Math.max(0,dailyLimit-used);
  if(limit){
@@ -58,8 +65,10 @@ export async function scheduledSync({store,cloud,folder,head,source,config,provi
   head=await cloud.head(folder);
   if(head?.generation!==ai.generation)throw Error('Cloud state changed during classification');
  }
+ const usage=usageExists()?db.prepare('SELECT count(*) recorded,coalesce(sum(input_tokens),0) inputTokens,coalesce(sum(output_tokens),0) outputTokens,count(estimated_usd) priced,sum(estimated_usd) usd FROM classification_usage WHERE id>?').get(usageStart):{recorded:0,inputTokens:0,outputTokens:0,priced:0,usd:null};
+ const selectedQueue=new QueueSelectionCounts(db,allowedUrls).counts();
  onStage('checkpoint');
- const summary={exports:result.exports,refresh,ai:{attempted:ai.attempted,completed:ai.completed,failed:ai.failed,interrupted:ai.interrupted},dailyLimit,queue:sync.queue.stats()};
+ const summary={exports:result.exports,refresh,ai:{attempted:ai.attempted,completed:ai.completed,failed:ai.failed,interrupted:ai.interrupted},dailyLimit,usage:{recorded:usage.recorded,inputTokens:usage.inputTokens,outputTokens:usage.outputTokens,estimatedUsd:usage.recorded&&usage.priced===usage.recorded?usage.usd:null},selectedQueue,queue:sync.queue.stats()};
  if(!ai.failed&&!ai.interrupted)db.prepare('INSERT INTO scheduled_sync_runs(account,finished_at,summary) VALUES (?,?,?)').run(account,clock().toISOString(),JSON.stringify(summary));
  head=await cloud.save(folder,db,head);
  onStage('delivery');
