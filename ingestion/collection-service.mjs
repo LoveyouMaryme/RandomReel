@@ -3,7 +3,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DriveBackup} from './drive-backup.mjs';
-import {driveTokenProvider} from './drive-auth.mjs';
+import {driveTokenProvider,exportDriveTokenProvider} from './drive-auth.mjs';
 import {ClassificationStore} from './classification-store.mjs';
 import {OpenAIProvider} from './provider.mjs';
 import {createCollectionHandler} from './collection-api.mjs';
@@ -14,7 +14,7 @@ let status='disabled';
 const collectionHandler=createCollectionHandler({
  token:process.env.SIDEBLOOM_INTAKE_TOKEN,account:process.env.SIDEBLOOM_SYNC_ACCOUNT,
  blocked:()=>status==='running',
- sourceFor:(account,getToken)=>new OwnerDriveSource({account,getToken,allExports:true,exportIds:ownerExportIds()}),
+ sourceFor:(account,getToken)=>new OwnerDriveSource({account,getToken:process.env.SIDEBLOOM_EXPORT_DRIVE_OAUTH_JSON?exportDriveTokenProvider():getToken,allExports:true,exportIds:ownerExportIds(),expectedRoot:process.env.SIDEBLOOM_EXPORT_DRIVE_OAUTH_JSON?process.env.SIDEBLOOM_EXPORT_EXPECTED_ROOT:undefined}),
  providerFor:()=>new OpenAIProvider(process.env.OPENAI_API_KEY,process.env.OPENAI_MODEL),
  withStore:async fn=>{
   let dir,store;try{

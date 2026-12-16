@@ -5,10 +5,10 @@ const validId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{8,200}$/.test(x)&&x!=='roo
 // Owner explicitly authorized the dedicated Drive. Only discover top-level
 // Meta folders, then inspect the selected account's Saved subtree.
 export class OwnerDriveSource extends DriveSource{
- constructor({account,allExports=false,exportIds=[],...opts}){
+ constructor({account,allExports=false,exportIds=[],expectedRoot,...opts}){
   if(!/^[A-Za-z0-9._]{1,30}$/.test(account||''))throw Error('Specify the Instagram username');
   if(!Array.isArray(exportIds)||exportIds.length>20||exportIds.some(id=>!validId(id)))throw Error('Invalid explicit export IDs');
-  super({...opts,folderId:'placeholder_root'});this.exportIds=[...new Set(exportIds)];this.account=account.toLowerCase();this.allExports=allExports;this.exportRoots=new Map();
+  super({...opts,folderId:'placeholder_root'});this.exportIds=[...new Set(exportIds)];this.expectedRoot=expectedRoot;this.account=account.toLowerCase();this.allExports=allExports;this.exportRoots=new Map();
  }
  async children(parent,filter){
   const files=[];let pageToken;
@@ -24,6 +24,7 @@ export class OwnerDriveSource extends DriveSource{
   this.listed=new Map();this.folders=new Map();this.exportRoots=new Map();
   const root=await(await this.request('files/root',{fields:'id,mimeType,trashed'})).json();
   if(!validId(root.id)||root.mimeType!==FOLDER||root.trashed)throw Error('Dedicated Drive root unavailable');
+  if(this.expectedRoot&&root.id!==this.expectedRoot)throw Error('Export authorization points to a different Drive');
   const folders=async(id,query)=>(await this.children(id,"mimeType = '"+FOLDER+"' and ("+query+")")).filter(f=>f.mimeType===FOLDER);
   const visible=(await folders(root.id,"name contains 'meta-'")).filter(f=>META.test(f.name));
   const byId=new Map(visible.map(f=>[f.id,f]));

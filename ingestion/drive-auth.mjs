@@ -16,3 +16,10 @@ export function driveTokenProvider(env=process.env,{oauthFactory=(id,secret)=>ne
  let client;
  return async()=>{try{client??=await auth.getClient();const {token}=await client.getAccessToken();if(!token)throw Error();return token}catch{throw Error('Google service-account authentication failed; check configuration')}};
 }
+
+// Keep the existing backup credential and its app-owned storage untouched.
+export function exportDriveTokenProvider(env=process.env,options){
+ const credentials=env.SIDEBLOOM_EXPORT_DRIVE_OAUTH_JSON;
+ if(!credentials)return driveTokenProvider(env,options);
+ return driveTokenProvider({SIDEBLOOM_DRIVE_OAUTH_JSON:credentials},options);
+}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {OwnerDriveSource,ownerExportIds} from './drive-owner-source.mjs';
-import {driveTokenProvider} from './drive-auth.mjs';
+import {driveTokenProvider,exportDriveTokenProvider} from './drive-auth.mjs';
 import {latestSnapshot} from './drive-snapshot.mjs';
 import {createHash} from 'node:crypto';
 const folderMime='application/vnd.google-apps.folder';
@@ -29,7 +29,7 @@ test('operator probe: inspect real Saved export discovery', {
  timeout:120000,
 },async()=>{
  const account=process.env.SIDEBLOOM_SYNC_ACCOUNT;
- const source=new OwnerDriveSource({account,getToken:driveTokenProvider(),allExports:true,exportIds:ownerExportIds()});
+ const source=new OwnerDriveSource({account,getToken:exportDriveTokenProvider(),allExports:true,exportIds:ownerExportIds(),expectedRoot:process.env.SIDEBLOOM_EXPORT_DRIVE_OAUTH_JSON?process.env.SIDEBLOOM_EXPORT_EXPECTED_ROOT:undefined});
  try{
   const {chooseSnapshots,readSnapshot}=await import('./drive-snapshot.mjs');
   const files=await source.list(),candidates=chooseSnapshots(files,source.folders,account);
@@ -61,4 +61,13 @@ test('explicit export IDs recover indexing gaps but never read outside the autho
  assert.deepEqual((await source.list()).map(f=>f.name),['saved_posts.json','saved_collections.json']);
  assert.deepEqual(source.discovery.explicit,{added:1,unavailable:1,outsideRoot:1,http:{404:1}});
  assert.ok(!seen.includes(denied.id));
+});
+
+test('separate export credential does not replace the storage credential',async()=>{
+ const auth=tag=>JSON.stringify({client_id:tag,client_secret:'secret',refresh_token:tag});
+ const env={SIDEBLOOM_DRIVE_OAUTH_JSON:auth('backup'),SIDEBLOOM_EXPORT_DRIVE_OAUTH_JSON:auth('export')};
+ const options={oauthFactory:id=>({setCredentials(c){assert.equal(c.refresh_token,id)},async getAccessToken(){return {token:id}}})};
+ assert.equal(await driveTokenProvider(env,options)(),'backup');
+ assert.equal(await exportDriveTokenProvider(env,options)(),'export');
+ assert.equal(await exportDriveTokenProvider({SIDEBLOOM_DRIVE_OAUTH_JSON:auth('backup')},options)(),'backup');
 });
