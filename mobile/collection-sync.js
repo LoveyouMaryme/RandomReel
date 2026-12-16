@@ -14,13 +14,14 @@ const toggle=(items,name)=>items.includes(name)?items.filter(x=>x!==name):[...it
 export default function CollectionRefresh({state,token,onToken,onApply,onCatalog,onVisibility,disabled,onBusy}){
  const [busy,B]=useState(false),[error,E]=useState(''),[message,M]=useState(''),[selected,S]=useState(state.collectionSync?.selected||[]);
  const [manage,U]=useState(false),[query,Q]=useState(''),[draft,D]=useState([]),[saving,V]=useState(false);
+ const [diagnostics,SD]=useState(null),[report,SR]=useState(null);
  const lock=useRef(false),visibilityLock=useRef(false);
  const info=state.collectionSync||{},collections=info.collections||[];
  const visible=visibleCollectionNames(collections,info.visibleCollections,selected);
  const hiddenSelected=selected.filter(name=>!visible.includes(name)).length;
  async function run(action){
   if(lock.current||visibilityLock.current||disabled||!token.trim())return;
-  lock.current=true;B(true);onBusy(true);E('');
+  lock.current=true;B(true);onBusy(true);E('');SD(null);SR(null);
   M(action==='status'?'Connecting to your private collection…':'Checking Google Drive…');
   try{
    let payload;
@@ -28,9 +29,11 @@ export default function CollectionRefresh({state,token,onToken,onApply,onCatalog
    else{
     const options=action==='discover'?{method:'POST'}:{method:'POST',body:JSON.stringify({collections:selected,knownUrls:knownUrls(state)})};
     const {job}=await request(token.trim(),action==='discover'?'/discover':'/refresh',options);
+    SD(job.diagnostics||null);
     for(let i=0;i<120;i++){
      await sleep(2500);const current=(await request(token.trim(),'/job')).job;
      if(!current||current.id!==job.id)throw Error('Refresh status unavailable. Reconnect to check your saved inventory.');
+     SD(current.diagnostics||null);
      if(current.status==='running')continue;
      if(!current.result)throw Error(current.error||'Refresh failed');
      payload=current.result;
@@ -43,9 +46,11 @@ export default function CollectionRefresh({state,token,onToken,onApply,onCatalog
     await onCatalog(payload);
     const total=payload.collections.length;
     const incomplete=payload.summary?.exports?.incomplete||0;
+    SR({kind:'discover',...payload.summary});
     M(total+' collections found · no AI used'+(incomplete?' · '+incomplete+' export(s) still incomplete':''));
    }else{
     const count=await onApply(payload);S(payload.selected||[]);
+    if(action==='refresh')SR({kind:'refresh',...payload.summary,added:count,delivered:payload.reels?.length||0,reserved:payload.aiAttemptsReservedToday});
     M(action==='refresh'?count+' adventures added · '+(payload.summary?.queue?.queued??0)+' queued':'Connected · '+count+' adventures added');
    }
   }catch(e){E(e.message||'Unable to connect');M('');}
@@ -79,6 +84,26 @@ export default function CollectionRefresh({state,token,onToken,onApply,onCatalog
   {button('Refresh selected collections'+(selected.length?' ('+selected.length+')':''),()=>run('refresh'),!selected.length||!token.trim())}
   {busy&&<ActivityIndicator color={ink}/>}
   {!!message&&<Text accessibilityLiveRegion="polite" style={{color:ink,fontSize:13}}>{message}</Text>}
+  {!!diagnostics&&<View style={{backgroundColor:'#fff',borderRadius:10,padding:12,gap:6}}>
+   <Text style={{color:ink,fontWeight:'700'}}>Synchronization report</Text>
+   {Object.entries({authentication:'Beta authentication',storage:'Database storage',export:'Instagram export Drive',selection:'Collection selection',checkpoint:'Cloud backup',classification:'AI classification',delivery:'Inventory delivery'}).map(([key,label])=>{
+    const failed=diagnostics.issue?.stage===key,done=diagnostics.completed?.includes(key),active=diagnostics.stage===key&&!failed&&!done;
+    return <View key={key} style={{flexDirection:'row',alignItems:'center',gap:7}}><Ionicons name={failed?'close-circle':done?'checkmark-circle':active?'time-outline':'ellipse-outline'} size={17} color={failed?'#A34338':done?ink:muted}/><Text style={{color:muted,flex:1,fontSize:12}}>{label}</Text><Text style={{color:failed?'#A34338':muted,fontSize:11}}>{failed?'Failed':done?'Finished':active?'Running':'Not run'}</Text></View>;
+   })}
+   {!!diagnostics.issue&&<Text style={{color:'#A34338',fontSize:12}}>{diagnostics.issue.message} ({diagnostics.issue.code})</Text>}
+  </View>}
+  {!!report&&<View style={{backgroundColor:'#fff',borderRadius:10,padding:12,gap:5}}>
+   <Text style={{color:ink,fontWeight:'700'}}>Refresh details</Text>
+   <Text style={{color:muted}}>Exports discovered: {report.exports?.discovered??0} · New: {report.exports?.newlyProcessed??0} · Incomplete: {report.exports?.incomplete??0}</Text>
+   {report.kind==='refresh'?<>
+    <Text style={{color:muted}}>Selected reels: {report.refresh?.selected??0} · Already classified: {report.refresh?.alreadyClassified??0}</Text>
+    <Text style={{color:ink,fontWeight:'600'}}>Adventures added on this device: {report.added}</Text>
+    <Text style={{color:muted}}>Newly queued: {report.refresh?.newJobs??0} · Total queued (all lists): {report.queue?.queued??0} · Needs evidence: {report.refresh?.needsReview??0}</Text>
+    <Text style={{color:muted}}>AI attempts: {report.ai?.attempted??0} · Completed: {report.ai?.completed??0} · Failed: {report.ai?.failed??0}</Text>
+    <Text style={{color:muted}}>Daily AI allowance: {report.reserved??0} / {report.dailyLimit??0}</Text>
+    {(report.dailyLimit===0||report.reserved>=report.dailyLimit)&&!!report.queue?.queued&&<Text style={{color:'#A06D35'}}>AI allowance unavailable. Queued reels remain saved for a future authorized run.</Text>}
+   </>:<Text style={{color:muted}}>Catalog only · No AI used · No adventures imported</Text>}
+  </View>}
   {!!error&&<Text accessibilityLiveRegion="polite" style={{color:'#A34338',fontSize:13}}>{error}</Text>}
   <Modal visible={manage} transparent animationType="slide" onRequestClose={()=>{if(!saving)U(false)}}>
    <View style={{flex:1,justifyContent:'center',padding:20,backgroundColor:'#26362888'}}>
