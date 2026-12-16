@@ -31,17 +31,21 @@ export function syncStatus(db,account,now=new Date()){
 // Only the scheduled/manual workflow should write the cloud DB once enabled.
 // A paid attempt consumes a durable daily reservation before the provider call.
 // Manual and scheduled runs share the same local-date budget.
-export async function scheduledSync({store,cloud,folder,head,source,config,provider=null,knownUrls=[],clock=()=>new Date()}){
+export async function scheduledSync({store,cloud,folder,head,source,config,provider=null,knownUrls=[],clock=()=>new Date(),onStage=()=>{}}){
  const {account,collections,dailyLimit}=config,db=store.db;
  if(!Number.isInteger(dailyLimit)||dailyLimit<0||dailyLimit>10)throw Error('Invalid daily AI limit');
  if(dailyLimit&&!provider)throw Error('AI provider configuration required for a positive daily limit');
  schema(db);
+ onStage('export');
  const result=await new CumulativeExports(db).refresh(source,account);
  if(result.status!=='ready')throw Error('No complete export inventory available; no classification attempted');
+ onStage('selection');
  const sync=new CollectionSync(store),refresh=sync.apply(result,collections,{knownUrls});
  const day=localDay(clock()),budget=db.prepare('SELECT reserved FROM scheduled_sync_budget WHERE account=? AND day=?'),used=budget.get(account,day)?.reserved||0;
  const allowedUrls=select(result.inventory,collections).map(r=>r.url);
+ onStage('checkpoint');
  head=await cloud.save(folder,db,head);
+ onStage('classification');
  let ai={attempted:0,completed:0,failed:0,interrupted:0};
  const limit=Math.max(0,dailyLimit-used);
  if(limit){
@@ -54,8 +58,10 @@ export async function scheduledSync({store,cloud,folder,head,source,config,provi
   head=await cloud.head(folder);
   if(head?.generation!==ai.generation)throw Error('Cloud state changed during classification');
  }
+ onStage('checkpoint');
  const summary={exports:result.exports,refresh,ai:{attempted:ai.attempted,completed:ai.completed,failed:ai.failed,interrupted:ai.interrupted},dailyLimit,queue:sync.queue.stats()};
  if(!ai.failed&&!ai.interrupted)db.prepare('INSERT INTO scheduled_sync_runs(account,finished_at,summary) VALUES (?,?,?)').run(account,clock().toISOString(),JSON.stringify(summary));
  head=await cloud.save(folder,db,head);
+ onStage('delivery');
  return {status:ai.failed||ai.interrupted?'needs_attention':'ready',generation:head.generation,...summary,...syncStatus(db,account,clock())};
 }
