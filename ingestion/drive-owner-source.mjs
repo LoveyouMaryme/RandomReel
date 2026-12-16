@@ -28,12 +28,12 @@ export class OwnerDriveSource extends DriveSource{
   const visible=(await folders(root.id,"name contains 'meta-'")).filter(f=>META.test(f.name));
   const byId=new Map(visible.map(f=>[f.id,f]));
   this.driveRoot=root.id;
-  this.discovery={metaFolders:visible.length,explicit:{added:0,unavailable:0,outsideRoot:0},exports:[]};
+  this.discovery={metaFolders:visible.length,explicit:{added:0,unavailable:0,outsideRoot:0,http:{}},exports:[]};
   // A known export can be directly visible even when Drive's search index has not caught up.
   // Accept it only after proving it is a Meta folder in this authorized account's root.
   for(const id of this.exportIds){
    if(byId.has(id))continue;
-   let f;try{f=await this.metadata(id);}catch{this.discovery.explicit.unavailable++;continue;}
+   let f;try{f=await this.metadata(id);}catch(e){const d=this.discovery.explicit;const code=String(e?.message||'').match(/HTTP (401|403|404|429|5[0-9]{2})/)?.[1]||'other';d.unavailable++;d.http[code]=(d.http[code]||0)+1;continue;}
    if(f.id!==id||f.trashed||f.mimeType!==FOLDER||!META.test(f.name)||f.parents?.length!==1||f.parents[0]!==root.id){this.discovery.explicit.outsideRoot++;continue;}
    byId.set(id,f);this.discovery.explicit.added++;
   }

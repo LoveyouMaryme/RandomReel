@@ -41,7 +41,7 @@ test('operator probe: inspect real Saved export discovery', {
     snapshots.push({status:'ready',collections:inventory.collections.length,hasDoIt:inventory.collections.some(n=>n.trim().toLowerCase()==='do it')});
    }catch{snapshots.push({status:'read_failed'});}
   }
-  console.log('SideBloom discovery probe '+JSON.stringify({discovery:source.discovery,snapshots}));
+  console.log('SideBloom discovery probe '+JSON.stringify({rootMatches:process.env.SIDEBLOOM_DISCOVERY_EXPECTED_ROOT?source.driveRoot===process.env.SIDEBLOOM_DISCOVERY_EXPECTED_ROOT:undefined,discovery:source.discovery,snapshots}));
  }catch{console.log('SideBloom discovery probe '+JSON.stringify({status:'listing_failed'}));}
 });
 
@@ -59,6 +59,6 @@ test('explicit export IDs recover indexing gaps but never read outside the autho
   return Response.json([meta,denied].find(f=>f.id===id));
  }});
  assert.deepEqual((await source.list()).map(f=>f.name),['saved_posts.json','saved_collections.json']);
- assert.deepEqual(source.discovery.explicit,{added:1,unavailable:1,outsideRoot:1});
+ assert.deepEqual(source.discovery.explicit,{added:1,unavailable:1,outsideRoot:1,http:{404:1}});
  assert.ok(!seen.includes(denied.id));
 });
