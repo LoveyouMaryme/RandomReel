@@ -24,6 +24,23 @@ export function snapshotForMobile(store,account,collections){
  const reels=rows.filter(r=>urls.has(r.reel_url)).map(r=>({...JSON.parse(r.metadata),url:r.reel_url,mission:store.effective(r.id).effective}));
  return {collections:summary.collections,selected:available,reels,taxonomy,...syncStatus(db,account)};
 }
+// Never return raw exception messages, URLs, tokens, account names or provider bodies.
+export function syncFailure(stage,error){
+ const m=typeof error?.message==='string'?error.message:'';
+ let code='SYNC_STAGE_FAILED',message='Synchronization failed at '+stage+'. Check server logs before retrying.';
+ const set=(c,t)=>{code=c;message=t;};
+ if(/^(Invalid Drive OAuth JSON|Expected OAuth client ID, secret and refresh token|Set SIDEBLOOM_DRIVE_SERVICE_ACCOUNT_JSON securely|Choose only one Drive credential type)/.test(m))set('DRIVE_CREDENTIAL_INVALID','Drive credentials must contain valid OAuth client ID, secret and refresh token.');
+ else if(/^(Google Drive OAuth authorization failed|Google service-account authentication failed|Drive authorization unavailable)/.test(m))set('DRIVE_AUTH_FAILED','Google Drive authorization failed. Check or reauthorize the '+(stage==='export'?'Instagram export':'storage')+' account.');
+ else if(m==='Export authorization points to a different Drive')set('EXPORT_ROOT_MISMATCH','The export credential belongs to a different Google Drive than the configured expected root.');
+ else if(/^Unknown collection: /.test(m))set('COLLECTION_NOT_FOUND','A selected collection is not in the discovered inventory. Refresh the collection list first.');
+ else if(/^No complete export inventory available/.test(m))set('NO_COMPLETE_EXPORT','No complete Instagram Saved export is available. Check that both Saved JSON files are present.');
+ else if(/^(Google Drive request failed|Drive backup request failed) \(HTTP (401|403)\)/.test(m))set('DRIVE_ACCESS_DENIED','Google Drive denied access. Check the '+(stage==='export'?'export':'storage')+' account permissions.');
+ else if(/^Expected exactly one initialized SideBloom Storage folder|^No saved database/.test(m))set('STORAGE_NOT_FOUND','The initialized SideBloom Storage backup is missing or ambiguous. Do not create a replacement automatically.');
+ else if(/^Backup history conflict|^Stale database snapshot|^Backup checksum mismatch|^Cloud checkpoint failed|^Backup publication could not be verified|^Cloud state changed/.test(m))set('STORAGE_INTEGRITY','Cloud backup verification failed. Reconcile storage before retrying.');
+ else if(/^Daily AI limit must be|^Configure SIDEBLOOM_SYNC_|^Invalid collection configuration/.test(m))set('SYNC_CONFIGURATION','Check the server sync account, collection selection and daily AI allowance.');
+ else if(stage==='classification')set('CLASSIFICATION_FAILED','Classification could not finish. Check the AI provider and reserved attempts before retrying.');
+ return {stage,code,message};
+}
 export function createCollectionHandler({token,account,withStore,sourceFor,providerFor,env=process.env,blocked=()=>false}){
  let job=null,busy=false;
  const send=(res,code,obj)=>{res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(obj));};
@@ -44,24 +61,34 @@ export function createCollectionHandler({token,account,withStore,sourceFor,provi
   if(busy||blocked())return send(res,409,{error:'Synchronization in progress'});
   busy=true;
   let input;try{if(!discovery)input=validateRequest(await body(req));}catch{busy=false;return send(res,400,{error:'Invalid collection selection or inventory'});}
-  const id=randomUUID();job={id,status:'running'};send(res,202,{job});
+  const id=randomUUID();let stage='storage',completed=['authentication'];
+  const report=()=>({stage,completed:[...completed]});
+  const advance=next=>{if(stage!==next){if(!completed.includes(stage))completed.push(stage);stage=next;}job={...job,diagnostics:report()};};
+  job={id,status:'running',diagnostics:report()};send(res,202,{job});
   // A single Render process is the only cloud writer; the scheduler uses this same endpoint.
   try{
    const result=await withStore(async({store,cloud,folder,head,getToken})=>{
     if(discovery){
-     const catalog=await new CumulativeExports(store.db).refresh(sourceFor(username,getToken),username);
-     if(catalog.exports.newlyProcessed)await cloud.save(folder,store.db,head);
+     advance('export');
+     const source=sourceFor(username,getToken);
+     const catalog=await new CumulativeExports(store.db).refresh(source,username);
+     if(catalog.exports.newlyProcessed){advance('checkpoint');await cloud.save(folder,store.db,head);}
+     advance('delivery');
      return {collections:summarizeInventory(catalog.inventory).collections,summary:{status:catalog.status,exports:catalog.exports,paidRequests:0}};
     }
+    advance('selection');
     const selections=input.collections||selectedCollections(store.db,username,JSON.parse(env.SIDEBLOOM_SYNC_COLLECTIONS_JSON||'[]'));
     const config=settings({...env,SIDEBLOOM_SYNC_ACCOUNT:username,SIDEBLOOM_SYNC_COLLECTIONS_JSON:JSON.stringify(selections)});
     preferences(store.db);store.db.prepare('INSERT INTO collection_api_preferences VALUES (?,?) ON CONFLICT(account) DO UPDATE SET collections=excluded.collections').run(username,JSON.stringify(config.collections));
-    const summary=await scheduledSync({store,cloud,folder,head,source:sourceFor(username,getToken),config,provider:config.dailyLimit?providerFor():null,knownUrls:input.knownUrls});
+    advance('export');
+    const summary=await scheduledSync({store,cloud,folder,head,source:sourceFor(username,getToken),config,provider:config.dailyLimit?providerFor():null,knownUrls:input.knownUrls,onStage:advance});
     return {summary,...snapshotForMobile(store,username,config.collections)};
    });
-   job={id,status:result.summary.status==='ready'?'finished':'needs_attention',result};
-   console.log((discovery?'SideBloom collection discovery: ':'SideBloom collection refresh: ')+JSON.stringify({status:job.status,generation:result.summary.generation,ai:result.summary.ai,exports:result.summary.exports}));
-  }catch{job={id,status:'failed',error:'Refresh failed. Check server configuration and Drive authorization; no automatic retry.'};console.error('SideBloom collection refresh failed');}
+   if(!completed.includes(stage))completed.push(stage);
+   const issue=result.summary.status==='ready'?null:discovery?{stage:'export',code:'NO_COMPLETE_EXPORT',message:'No complete Saved export found. Check the export account and both Saved JSON files.'}:{stage:'classification',code:'CLASSIFICATION_NEEDS_REVIEW',message:'Some classifications failed or were interrupted. Review before retrying.'};
+   job={id,status:result.summary.status==='ready'?'finished':'needs_attention',result,diagnostics:{stage:'finished',completed,issue}};
+   console.log((discovery?'SideBloom collection discovery: ':'SideBloom collection refresh: ')+JSON.stringify({status:job.status,generation:result.summary.generation,ai:result.summary.ai,exports:result.summary.exports,refresh:result.summary.refresh,dailyLimit:result.summary.dailyLimit,delivered:result.reels?.length}));
+  }catch(e){const issue=syncFailure(stage,e);job={id,status:'failed',error:issue.message,diagnostics:{...report(),issue}};console.error('SideBloom collection refresh failed: '+JSON.stringify({id,stage,code:issue.code}));}
   finally{busy=false;}
  };
 }
