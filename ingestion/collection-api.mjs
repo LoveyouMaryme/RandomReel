@@ -54,7 +54,7 @@ export function createCollectionHandler({token,account,withStore,sourceFor,provi
    if(busy||blocked())return send(res,409,{error:'Synchronization in progress'});
    busy=true;
    try{const result=await withStore(async({store})=>snapshotForMobile(store,username,selectedCollections(store.db,username,JSON.parse(env.SIDEBLOOM_SYNC_COLLECTIONS_JSON||'[]'))));return send(res,200,{status:'ready',...result});}
-   catch{return send(res,503,{error:'Could not restore collection inventory'});}finally{busy=false;}
+   catch(e){const issue=syncFailure('storage',e);console.error('SideBloom collection status failed: '+JSON.stringify({stage:issue.stage,code:issue.code}));return send(res,503,{error:issue.message,diagnostics:{stage:'storage',completed:['authentication'],issue}});}finally{busy=false;}
   }
   const discovery=req.url==='/v1/collection/discover';
   if(req.method!=='POST'||(!discovery&&req.url!=='/v1/collection/refresh'))return send(res,404,{error:'Not found'});
@@ -63,7 +63,7 @@ export function createCollectionHandler({token,account,withStore,sourceFor,provi
   let input;try{if(!discovery)input=validateRequest(await body(req));}catch{busy=false;return send(res,400,{error:'Invalid collection selection or inventory'});}
   const id=randomUUID();let stage='storage',completed=['authentication'];
   const report=()=>({stage,completed:[...completed]});
-  const advance=next=>{if(stage!==next){if(!completed.includes(stage))completed.push(stage);stage=next;}job={...job,diagnostics:report()};};
+  const advance=next=>{if(stage!==next){if(!completed.includes(stage))completed.push(stage);completed=completed.filter(x=>x!==next);stage=next;}job={...job,diagnostics:report()};};
   job={id,status:'running',diagnostics:report()};send(res,202,{job});
   // A single Render process is the only cloud writer; the scheduler uses this same endpoint.
   try{
@@ -76,12 +76,13 @@ export function createCollectionHandler({token,account,withStore,sourceFor,provi
      advance('delivery');
      return {collections:summarizeInventory(catalog.inventory).collections,summary:{status:catalog.status,exports:catalog.exports,paidRequests:0}};
     }
-    advance('selection');
+    advance('configuration');
     const selections=input.collections||selectedCollections(store.db,username,JSON.parse(env.SIDEBLOOM_SYNC_COLLECTIONS_JSON||'[]'));
     const config=settings({...env,SIDEBLOOM_SYNC_ACCOUNT:username,SIDEBLOOM_SYNC_COLLECTIONS_JSON:JSON.stringify(selections)});
     preferences(store.db);store.db.prepare('INSERT INTO collection_api_preferences VALUES (?,?) ON CONFLICT(account) DO UPDATE SET collections=excluded.collections').run(username,JSON.stringify(config.collections));
     advance('export');
-    const summary=await scheduledSync({store,cloud,folder,head,source:sourceFor(username,getToken),config,provider:config.dailyLimit?providerFor():null,knownUrls:input.knownUrls,onStage:advance});
+    const source=sourceFor(username,getToken);
+    const summary=await scheduledSync({store,cloud,folder,head,source,config,provider:config.dailyLimit?providerFor():null,knownUrls:input.knownUrls,onStage:advance});
     return {summary,...snapshotForMobile(store,username,config.collections)};
    });
    if(!completed.includes(stage))completed.push(stage);
