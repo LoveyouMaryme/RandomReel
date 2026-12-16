@@ -7,14 +7,14 @@ import {driveTokenProvider} from './drive-auth.mjs';
 import {ClassificationStore} from './classification-store.mjs';
 import {OpenAIProvider} from './provider.mjs';
 import {createCollectionHandler} from './collection-api.mjs';
-import {OwnerDriveSource} from './drive-owner-source.mjs';
+import {OwnerDriveSource,ownerExportIds} from './drive-owner-source.mjs';
 import {runCollectionSmoke} from './collection-smoke.mjs';
 
 let status='disabled';
 const collectionHandler=createCollectionHandler({
  token:process.env.SIDEBLOOM_INTAKE_TOKEN,account:process.env.SIDEBLOOM_SYNC_ACCOUNT,
  blocked:()=>status==='running',
- sourceFor:(account,getToken)=>new OwnerDriveSource({account,getToken,allExports:true}),
+ sourceFor:(account,getToken)=>new OwnerDriveSource({account,getToken,allExports:true,exportIds:ownerExportIds()}),
  providerFor:()=>new OpenAIProvider(process.env.OPENAI_API_KEY,process.env.OPENAI_MODEL),
  withStore:async fn=>{
   let dir,store;try{
@@ -45,4 +45,13 @@ async function smoke(){
  }catch{status='failed';console.error('SideBloom collection smoke failed; inspect storage and authorization before retrying. No automatic retry.');}
  finally{store?.close();if(dir)rmSync(dir,{recursive:true,force:true});}
 }
-server.listen(Number(process.env.PORT)||8080,process.env.HOST||'0.0.0.0',()=>{console.log('SideBloom collection service listening');void smoke()});
+async function refreshCatalogOnRequest(){
+ if(process.env.SIDEBLOOM_DISCOVER_ON_START!=='1')return;
+ try{
+  const res=await fetch('http://127.0.0.1:'+server.address().port+'/v1/collection/discover',{
+   method:'POST',headers:{Authorization:'Bearer '+process.env.SIDEBLOOM_INTAKE_TOKEN},signal:AbortSignal.timeout(5000)
+  });
+  if(res.status!==202)console.error('SideBloom startup catalog discovery was not accepted');
+ }catch{console.error('SideBloom startup catalog discovery could not start')}
+}
+server.listen(Number(process.env.PORT)||8080,process.env.HOST||'0.0.0.0',()=>{console.log('SideBloom collection service listening');void smoke().finally(refreshCatalogOnRequest)});

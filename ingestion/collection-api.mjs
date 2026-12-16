@@ -39,14 +39,20 @@ export function createCollectionHandler({token,account,withStore,sourceFor,provi
    try{const result=await withStore(async({store})=>snapshotForMobile(store,username,selectedCollections(store.db,username,JSON.parse(env.SIDEBLOOM_SYNC_COLLECTIONS_JSON||'[]'))));return send(res,200,{status:'ready',...result});}
    catch{return send(res,503,{error:'Could not restore collection inventory'});}finally{busy=false;}
   }
-  if(req.method!=='POST'||req.url!=='/v1/collection/refresh')return send(res,404,{error:'Not found'});
+  const discovery=req.url==='/v1/collection/discover';
+  if(req.method!=='POST'||(!discovery&&req.url!=='/v1/collection/refresh'))return send(res,404,{error:'Not found'});
   if(busy||blocked())return send(res,409,{error:'Synchronization in progress'});
   busy=true;
-  let input;try{input=validateRequest(await body(req));}catch{busy=false;return send(res,400,{error:'Invalid collection selection or inventory'});}
+  let input;try{if(!discovery)input=validateRequest(await body(req));}catch{busy=false;return send(res,400,{error:'Invalid collection selection or inventory'});}
   const id=randomUUID();job={id,status:'running'};send(res,202,{job});
   // A single Render process is the only cloud writer; the scheduler uses this same endpoint.
   try{
    const result=await withStore(async({store,cloud,folder,head,getToken})=>{
+    if(discovery){
+     const catalog=await new CumulativeExports(store.db).refresh(sourceFor(username,getToken),username);
+     if(catalog.exports.newlyProcessed)await cloud.save(folder,store.db,head);
+     return {collections:summarizeInventory(catalog.inventory).collections,summary:{status:catalog.status,exports:catalog.exports,paidRequests:0}};
+    }
     const selections=input.collections||selectedCollections(store.db,username,JSON.parse(env.SIDEBLOOM_SYNC_COLLECTIONS_JSON||'[]'));
     const config=settings({...env,SIDEBLOOM_SYNC_ACCOUNT:username,SIDEBLOOM_SYNC_COLLECTIONS_JSON:JSON.stringify(selections)});
     preferences(store.db);store.db.prepare('INSERT INTO collection_api_preferences VALUES (?,?) ON CONFLICT(account) DO UPDATE SET collections=excluded.collections').run(username,JSON.stringify(config.collections));
@@ -54,7 +60,7 @@ export function createCollectionHandler({token,account,withStore,sourceFor,provi
     return {summary,...snapshotForMobile(store,username,config.collections)};
    });
    job={id,status:result.summary.status==='ready'?'finished':'needs_attention',result};
-   console.log('SideBloom collection refresh: '+JSON.stringify({status:job.status,generation:result.summary.generation,ai:result.summary.ai,exports:result.summary.exports}));
+   console.log((discovery?'SideBloom collection discovery: ':'SideBloom collection refresh: ')+JSON.stringify({status:job.status,generation:result.summary.generation,ai:result.summary.ai,exports:result.summary.exports}));
   }catch{job={id,status:'failed',error:'Refresh failed. Check server configuration and Drive authorization; no automatic retry.'};console.error('SideBloom collection refresh failed');}
   finally{busy=false;}
  };

@@ -5,9 +5,10 @@ const validId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{8,200}$/.test(x)&&x!=='roo
 // Owner explicitly authorized the dedicated Drive. Only discover top-level
 // Meta folders, then inspect the selected account's Saved subtree.
 export class OwnerDriveSource extends DriveSource{
- constructor({account,allExports=false,...opts}){
+ constructor({account,allExports=false,exportIds=[],...opts}){
   if(!/^[A-Za-z0-9._]{1,30}$/.test(account||''))throw Error('Specify the Instagram username');
-  super({...opts,folderId:'placeholder_root'});this.account=account.toLowerCase();this.allExports=allExports;this.exportRoots=new Map();
+  if(!Array.isArray(exportIds)||exportIds.length>20||exportIds.some(id=>!validId(id)))throw Error('Invalid explicit export IDs');
+  super({...opts,folderId:'placeholder_root'});this.exportIds=[...new Set(exportIds)];this.account=account.toLowerCase();this.allExports=allExports;this.exportRoots=new Map();
  }
  async children(parent,filter){
   const files=[];let pageToken;
@@ -24,9 +25,19 @@ export class OwnerDriveSource extends DriveSource{
   const root=await(await this.request('files/root',{fields:'id,mimeType,trashed'})).json();
   if(!validId(root.id)||root.mimeType!==FOLDER||root.trashed)throw Error('Dedicated Drive root unavailable');
   const folders=async(id,query)=>(await this.children(id,"mimeType = '"+FOLDER+"' and ("+query+")")).filter(f=>f.mimeType===FOLDER);
-  const roots=(await folders(root.id,"name contains 'meta-'")).filter(f=>META.test(f.name)).sort((a,b)=>String(b.createdTime||'').localeCompare(String(a.createdTime||''))||b.name.localeCompare(a.name));
+  const visible=(await folders(root.id,"name contains 'meta-'")).filter(f=>META.test(f.name));
+  const byId=new Map(visible.map(f=>[f.id,f]));
   this.driveRoot=root.id;
-  this.discovery={metaFolders:roots.length,exports:[]};
+  this.discovery={metaFolders:visible.length,explicit:{added:0,unavailable:0,outsideRoot:0},exports:[]};
+  // A known export can be directly visible even when Drive's search index has not caught up.
+  // Accept it only after proving it is a Meta folder in this authorized account's root.
+  for(const id of this.exportIds){
+   if(byId.has(id))continue;
+   let f;try{f=await this.metadata(id);}catch{this.discovery.explicit.unavailable++;continue;}
+   if(f.id!==id||f.trashed||f.mimeType!==FOLDER||!META.test(f.name)||f.parents?.length!==1||f.parents[0]!==root.id){this.discovery.explicit.outsideRoot++;continue;}
+   byId.set(id,f);this.discovery.explicit.added++;
+  }
+  const roots=[...byId.values()].sort((a,b)=>String(b.createdTime||'').localeCompare(String(a.createdTime||''))||b.name.localeCompare(a.name));
   for(const meta of roots){
    const check={accountFolders:0,activityFolders:0,savedFolders:0,posts:0,collections:0,missingIntegrityMetadata:0};
    this.discovery.exports.push(check);
@@ -57,3 +68,5 @@ export class OwnerDriveSource extends DriveSource{
   this.folderId=root;return super.download(file);
  }
 }
+
+export const ownerExportIds=(env=process.env)=>(env.SIDEBLOOM_DRIVE_EXPORT_IDS||'').split(',').map(x=>x.trim()).filter(Boolean);

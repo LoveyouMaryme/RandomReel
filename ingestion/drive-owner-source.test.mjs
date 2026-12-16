@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {OwnerDriveSource} from './drive-owner-source.mjs';
+import {OwnerDriveSource,ownerExportIds} from './drive-owner-source.mjs';
 import {driveTokenProvider} from './drive-auth.mjs';
 import {latestSnapshot} from './drive-snapshot.mjs';
 import {createHash} from 'node:crypto';
@@ -29,7 +29,7 @@ test('operator probe: inspect real Saved export discovery', {
  timeout:120000,
 },async()=>{
  const account=process.env.SIDEBLOOM_SYNC_ACCOUNT;
- const source=new OwnerDriveSource({account,getToken:driveTokenProvider(),allExports:true});
+ const source=new OwnerDriveSource({account,getToken:driveTokenProvider(),allExports:true,exportIds:ownerExportIds()});
  try{
   const {chooseSnapshots,readSnapshot}=await import('./drive-snapshot.mjs');
   const files=await source.list(),candidates=chooseSnapshots(files,source.folders,account);
@@ -43,4 +43,22 @@ test('operator probe: inspect real Saved export discovery', {
   }
   console.log('SideBloom discovery probe '+JSON.stringify({discovery:source.discovery,snapshots}));
  }catch{console.log('SideBloom discovery probe '+JSON.stringify({status:'listing_failed'}));}
+});
+
+test('explicit export IDs recover indexing gaps but never read outside the authorized Drive root',async()=>{
+ const denied=folder('outside_folder','meta-2026-Dec-15-15-25-10','other_drive'), missing='missing_folder';
+ const seen=[];
+ const source=new OwnerDriveSource({account:'tester',allExports:true,exportIds:[meta.id,denied.id,missing],getToken:async()=> 'mock',fetcher:async(raw)=>{
+  const u=new URL(raw),id=u.pathname.split('/').pop(),q=u.searchParams.get('q');
+  if(id==='root')return Response.json(root);
+  if(id==='files'){
+   const p=q.match(/^'([^']+)'/)[1];seen.push(p);
+   return Response.json({files:({[root.id]:[],[meta.id]:[acc],[acc.id]:[activity],[activity.id]:[saved],[saved.id]:[posts,collections]})[p]||[]});
+  }
+  if(id===missing)return new Response('',{status:404});
+  return Response.json([meta,denied].find(f=>f.id===id));
+ }});
+ assert.deepEqual((await source.list()).map(f=>f.name),['saved_posts.json','saved_collections.json']);
+ assert.deepEqual(source.discovery.explicit,{added:1,unavailable:1,outsideRoot:1});
+ assert.ok(!seen.includes(denied.id));
 });

@@ -25,6 +25,17 @@ export function appendCloudReels(state,payload){
   if(prior)Object.assign(prior,incoming);else{next.reels.push(incoming);known.set(key,incoming);}
   added++;
  }
- next.collectionSync={collections:payload.collections||[],selected:payload.selected||[],lastSuccessfulSync:payload.lastSuccessfulSync||null,nextScheduledSync:payload.nextScheduledSync||null};
+ next.collectionSync={...next.collectionSync,collections:payload.collections||[],selected:payload.selected||[],lastSuccessfulSync:payload.lastSuccessfulSync||null,nextScheduledSync:payload.nextScheduledSync||null};
  return {state:next,added};
+}
+
+// Visibility only affects the picker. It never changes the selected sync lists.
+export function visibleCollectionNames(collections,preferred,selected=[]){
+ const names=[...new Set(collections.map(c=>c.name))];
+ if(Array.isArray(preferred))return preferred.filter(name=>names.includes(name));
+ return [...new Set([...selected.filter(name=>names.includes(name)),...names])].slice(0,Math.max(3,selected.filter(name=>names.includes(name)).length));
+}
+export function matchesCollectionName(name,query){
+ const fold=value=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().trim();
+ return fold(name).includes(fold(query));
 }

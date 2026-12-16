@@ -106,3 +106,11 @@ Workflow `collection-sync.yml` uses 22:00 America/Toronto and workflow_dispatch 
 
 ## Owner mobile beta
 The authenticated Render collection API is the sole writer for manual and nightly refresh (GitHub now calls this endpoint instead of writing Drive itself). Use existing SIDEBLOOM_INTAKE_TOKEN (minimum 24 characters), SIDEBLOOM_SYNC_ACCOUNT, exact fallback SIDEBLOOM_SYNC_COLLECTIONS_JSON and SIDEBLOOM_SYNC_DAILY_AI_LIMIT=0 in Render. Enter the token in the phone session, never in the APK or source; no launch network call. Select collections under Character > Inventory, then Refresh selected collections. Last selection stored in Drive DB. Mobile appends predictions by canonical reel ID, preserves local game, remaps remote job/skill IDs to avoid collisions; known classified URLs supplied to server. Existing classifications only, no new paid inference until allowance explicitly enabled. GitHub schedule still disabled until merge and SIDEBLOOM_SYNC_ENABLED=1 plus SIDEBLOOM_SYNC_TOKEN secret matching Render token. Do not run direct local writers concurrently with hosted refresh. Jobs held in process memory; reconnect for saved state after interruption. No multi-user security or distributed locking yet.
+
+### Collection picker and late/missing listings
+
+`POST /v1/collection/discover` uses the existing beta authentication and writer lock. It discovers Saved exports and checkpoints newly accepted metadata only. It never queues or classifies an adventure and does not change selections. The mobile picker stores visible list names locally; hidden lists can be restored in its searchable manager without changing sync selections.
+
+If Drive can open a known Meta export directly but hasn't returned it in its root search, set the optional `SIDEBLOOM_DRIVE_EXPORT_IDS` comma-separated list of known folder IDs. These are a fallback, not a required filter; automatic root discovery still runs. Direct metadata must confirm that the folder is a Meta export inside the authenticated Drive's root before any files are inspected. Missing or mismatched IDs are skipped and no access is broadened.
+
+Operator checks: `SIDEBLOOM_DISCOVERY_PROBE=1` enables an aggregate-only build probe. `SIDEBLOOM_DISCOVER_ON_START=1` runs the same zero-AI catalog refresh once per process startup; set it back to 0 after the intended run.

@@ -1,7 +1,7 @@
 import React,{useState,useRef} from 'react';
-import {View,Text,TextInput,Pressable,ActivityIndicator} from 'react-native';
+import {View,Text,TextInput,Pressable,ActivityIndicator,Modal,FlatList} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
-import {knownUrls} from './collection-sync-core.mjs';
+import {knownUrls,matchesCollectionName,visibleCollectionNames} from './collection-sync-core.mjs';
 const base='https://sidebloom-intake-twsh.onrender.com/v1/collection';
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function request(token,path,options={}){
@@ -10,45 +10,87 @@ async function request(token,path,options={}){
  const data=await res.json();if(!res.ok)throw Error(data.error||'Refresh unavailable');return data;
  }finally{clearTimeout(timer);}
 }
-export default function CollectionRefresh({state,token,onToken,onApply,disabled,onBusy}){
- const [busy,B]=useState(false),[error,E]=useState(''),[message,M]=useState(''),[selected,S]=useState(state.collectionSync?.selected||[]);const lock=useRef(false);
+const toggle=(items,name)=>items.includes(name)?items.filter(x=>x!==name):[...items,name];
+export default function CollectionRefresh({state,token,onToken,onApply,onCatalog,onVisibility,disabled,onBusy}){
+ const [busy,B]=useState(false),[error,E]=useState(''),[message,M]=useState(''),[selected,S]=useState(state.collectionSync?.selected||[]);
+ const [manage,U]=useState(false),[query,Q]=useState(''),[draft,D]=useState([]),[saving,V]=useState(false);
+ const lock=useRef(false),visibilityLock=useRef(false);
  const info=state.collectionSync||{},collections=info.collections||[];
- async function run(refresh){
-  if(lock.current||disabled||!token.trim())return;
-  lock.current=true;B(true);onBusy(true);E('');M(refresh?'Checking Google Drive…':'Connecting to your private collection…');
+ const visible=visibleCollectionNames(collections,info.visibleCollections,selected);
+ const hiddenSelected=selected.filter(name=>!visible.includes(name)).length;
+ async function run(action){
+  if(lock.current||visibilityLock.current||disabled||!token.trim())return;
+  lock.current=true;B(true);onBusy(true);E('');
+  M(action==='status'?'Connecting to your private collection…':'Checking Google Drive…');
   try{
    let payload;
-   if(refresh){
-    const {job}=await request(token.trim(),'/refresh',{method:'POST',body:JSON.stringify({collections:selected,knownUrls:knownUrls(state)})});
-    M('Synchronizing your saved reels…');
+   if(action==='status')payload=await request(token.trim(),'/status');
+   else{
+    const options=action==='discover'?{method:'POST'}:{method:'POST',body:JSON.stringify({collections:selected,knownUrls:knownUrls(state)})};
+    const {job}=await request(token.trim(),action==='discover'?'/discover':'/refresh',options);
     for(let i=0;i<120;i++){
      await sleep(2500);const current=(await request(token.trim(),'/job')).job;
      if(!current||current.id!==job.id)throw Error('Refresh status unavailable. Reconnect to check your saved inventory.');
      if(current.status==='running')continue;
      if(!current.result)throw Error(current.error||'Refresh failed');
      payload=current.result;
-     if(current.status==='needs_attention')E('Some classifications need review.');
+     if(current.status==='needs_attention'&&action==='refresh')E('Some classifications need review.');
      break;
     }
     if(!payload)throw Error('Refresh is still running or was interrupted. Reconnect to check results; do not retry automatically.');
-   }else payload=await request(token.trim(),'/status');
-   const count=await onApply(payload);S(payload.selected||[]);
-   M(refresh?count+' adventures added · '+(payload.summary?.queue?.queued??0)+' queued': 'Connected · '+count+' adventures added');
+   }
+   if(action==='discover'){
+    await onCatalog(payload);
+    const total=payload.collections.length;
+    const incomplete=payload.summary?.exports?.incomplete||0;
+    M(total+' collections found · no AI used'+(incomplete?' · '+incomplete+' export(s) still incomplete':''));
+   }else{
+    const count=await onApply(payload);S(payload.selected||[]);
+    M(action==='refresh'?count+' adventures added · '+(payload.summary?.queue?.queued??0)+' queued':'Connected · '+count+' adventures added');
+   }
   }catch(e){E(e.message||'Unable to connect');M('');}
   finally{lock.current=false;B(false);onBusy(false);}
  }
- const ink='#315844',muted='#6C766C',button=(label,press,off=false)=> <Pressable accessibilityRole="button" disabled={off||busy||disabled} onPress={press} style={{backgroundColor:off||busy||disabled?'#E8EDE5':ink,borderRadius:12,padding:13,alignItems:'center'}}><Text style={{color:off||busy||disabled?muted:'#fff',fontWeight:'600'}}>{label}</Text></Pressable>;
+ async function saveVisibility(){
+  if(visibilityLock.current)return;
+  visibilityLock.current=true;V(true);onBusy(true);E('');
+  try{await onVisibility(draft);U(false);}
+  catch{E('Could not save which lists are visible.');U(false);}
+  finally{visibilityLock.current=false;V(false);onBusy(false);}
+ }
+ const ink='#315844',muted='#6C766C',button=(label,press,off=false)=> <Pressable accessibilityRole="button" disabled={off||busy||disabled||saving} onPress={press} style={{backgroundColor:off||busy||disabled||saving?'#E8EDE5':ink,borderRadius:12,padding:13,alignItems:'center'}}><Text style={{color:off||busy||disabled||saving?muted:'#fff',fontWeight:'600'}}>{label}</Text></Pressable>;
+ const row=(c,checked,onPress,off=false)=> <Pressable key={c.name} accessibilityRole="checkbox" accessibilityState={{checked,disabled:off}} disabled={off} onPress={onPress} style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:9}}><Ionicons name={checked?'checkbox':'square-outline'} size={21} color={ink}/><Text style={{flex:1,color:ink}}>{c.name}</Text><Text style={{color:muted}}>{c.reels}</Text></Pressable>;
  const date=info.lastSuccessfulSync?new Date(info.lastSuccessfulSync).toLocaleString():'Not yet synchronized';
  return <View style={{backgroundColor:'#F2F5EE',borderRadius:16,padding:14,gap:11,borderWidth:1,borderColor:'#DEE5D9'}}>
   <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Ionicons name="cloud-download-outline" size={22} color={ink}/><Text style={{color:ink,fontSize:18,fontWeight:'600'}}>Instagram collections</Text></View>
   <Text style={{color:muted,fontSize:12}}>Nightly target: 10 PM Montréal · Automatic schedule not enabled yet</Text>
   <Text style={{color:muted,fontSize:12}}>Last sync: {date}</Text>
   <TextInput value={token} onChangeText={onToken} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="Private beta token" editable={!busy} style={{backgroundColor:'#fff',borderRadius:10,padding:12,color:ink}}/>
-  {button(collections.length?'Reconnect / check status':'Connect to Google Drive inventory',()=>run(false),!token.trim())}
-  {collections.map(c=><Pressable key={c.name} accessibilityRole="checkbox" accessibilityState={{checked:selected.includes(c.name),disabled:busy||disabled}} disabled={busy||disabled} onPress={()=>S(v=>v.includes(c.name)?v.filter(n=>n!==c.name):[...v,c.name])} style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:5}}><Ionicons name={selected.includes(c.name)?'checkbox':'square-outline'} size={21} color={ink}/><Text style={{flex:1,color:ink}}>{c.name}</Text><Text style={{color:muted}}>{c.reels}</Text></Pressable>)}
-  {button('Refresh selected collections',()=>run(true),!selected.length||!token.trim())}
+  {button(collections.length?'Reconnect / check status':'Connect to Google Drive inventory',()=>run('status'),!token.trim())}
+  {button('Refresh collection list',()=>run('discover'),!token.trim())}
+  {!!collections.length&&<>
+   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+    <Text style={{color:muted,flex:1}}>{visible.length} of {collections.length} shown</Text>
+    <Pressable accessibilityRole="button" disabled={busy||disabled} onPress={()=>{D(visible);Q('');U(true);}}><Text style={{color:ink,fontWeight:'700',paddingVertical:8}}>Manage visible lists</Text></Pressable>
+   </View>
+   {collections.filter(c=>visible.includes(c.name)).map(c=>row(c,selected.includes(c.name),()=>S(v=>toggle(v,c.name)),busy||disabled))}
+   {!!hiddenSelected&&<Text style={{color:muted,fontSize:12}}>{hiddenSelected} hidden list{hiddenSelected===1?' is':'s are'} still selected for sync.</Text>}
+  </>}
+  {button('Refresh selected collections'+(selected.length?' ('+selected.length+')':''),()=>run('refresh'),!selected.length||!token.trim())}
   {busy&&<ActivityIndicator color={ink}/>}
-  {!!message&&<Text style={{color:ink,fontSize:13}}>{message}</Text>}
-  {!!error&&<Text style={{color:'#A34338',fontSize:13}}>{error}</Text>}
+  {!!message&&<Text accessibilityLiveRegion="polite" style={{color:ink,fontSize:13}}>{message}</Text>}
+  {!!error&&<Text accessibilityLiveRegion="polite" style={{color:'#A34338',fontSize:13}}>{error}</Text>}
+  <Modal visible={manage} transparent animationType="slide" onRequestClose={()=>{if(!saving)U(false)}}>
+   <View style={{flex:1,justifyContent:'center',padding:20,backgroundColor:'#26362888'}}>
+    <View accessibilityViewIsModal style={{backgroundColor:'#F2F5EE',borderRadius:18,padding:16,gap:10,maxHeight:'82%'}}>
+     <Text style={{fontSize:20,fontWeight:'700',color:ink}}>Manage visible lists</Text>
+     <Text style={{color:muted}}>Choose what shows here. Hiding a list won’t change what syncs or remove any adventures.</Text>
+     <TextInput value={query} onChangeText={Q} placeholder="Search collection names" accessibilityLabel="Search collection names" autoCorrect={false} style={{backgroundColor:'#fff',borderRadius:10,padding:12,color:ink}}/>
+     <FlatList style={{flexGrow:0}} data={collections.filter(c=>matchesCollectionName(c.name,query))} keyExtractor={c=>c.name} keyboardShouldPersistTaps="handled" extraData={draft} renderItem={({item:c})=>row(c,draft.includes(c.name),()=>D(v=>toggle(v,c.name)),saving)} ListEmptyComponent={<Text style={{color:muted,paddingVertical:10}}>No matching collections</Text>}/>
+     {button('Save visible lists',saveVisibility)}
+     <Pressable accessibilityRole="button" disabled={saving} onPress={()=>U(false)}><Text style={{color:ink,textAlign:'center',padding:8}}>Cancel</Text></Pressable>
+    </View>
+   </View>
+  </Modal>
  </View>;
 }
