@@ -120,23 +120,3 @@ export default function CollectionRefresh({state,token,onToken,onApply,onCatalog
   </Modal>
  </View>;
 }
-+report.usage.estimatedUsd.toFixed(4)+' USD'}</Text>}
-    <Text style={{color:muted}}>Daily AI allowance: {report.reserved??0} / {report.dailyLimit??0}</Text>
-    {(report.dailyLimit===0||report.reserved>=report.dailyLimit)&&!!(report.selectedQueue?.queued??report.queue?.queued)&&<Text style={{color:'#A06D35'}}>AI allowance unavailable. Queued reels remain saved for a future authorized run.</Text>}
-   </>:<Text style={{color:muted}}>Catalog only · No AI used · No adventures imported</Text>}
-  </View>}
-  {!!error&&<Text accessibilityLiveRegion="polite" style={{color:'#A34338',fontSize:13}}>{error}</Text>}
-  <Modal visible={manage} transparent animationType="slide" onRequestClose={()=>{if(!saving)U(false)}}>
-   <View style={{flex:1,justifyContent:'center',padding:20,backgroundColor:'#26362888'}}>
-    <View accessibilityViewIsModal style={{backgroundColor:'#F2F5EE',borderRadius:18,padding:16,gap:10,maxHeight:'82%'}}>
-     <Text style={{fontSize:20,fontWeight:'700',color:ink}}>Manage visible lists</Text>
-     <Text style={{color:muted}}>Choose what shows here. Hiding a list won’t change what syncs or remove any adventures.</Text>
-     <TextInput value={query} onChangeText={Q} placeholder="Search collection names" accessibilityLabel="Search collection names" autoCorrect={false} style={{backgroundColor:'#fff',borderRadius:10,padding:12,color:ink}}/>
-     <FlatList style={{flexGrow:0}} data={collections.filter(c=>matchesCollectionName(c.name,query))} keyExtractor={c=>c.name} keyboardShouldPersistTaps="handled" extraData={draft} renderItem={({item:c})=>row(c,draft.includes(c.name),()=>D(v=>toggle(v,c.name)),saving)} ListEmptyComponent={<Text style={{color:muted,paddingVertical:10}}>No matching collections</Text>}/>
-     {button('Save visible lists',saveVisibility)}
-     <Pressable accessibilityRole="button" disabled={saving} onPress={()=>U(false)}><Text style={{color:ink,textAlign:'center',padding:8}}>Cancel</Text></Pressable>
-    </View>
-   </View>
-  </Modal>
- </View>;
-}
