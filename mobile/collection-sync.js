@@ -100,7 +100,8 @@ export default function CollectionRefresh({state,token,onToken,onApply,onCatalog
     <Text style={{color:ink,fontWeight:'600'}}>Adventures added on this device: {report.added}</Text>
     <Text style={{color:muted}}>Newly queued: {report.refresh?.newJobs??0} · Queued in selected lists: {report.selectedQueue?.queued??report.queue?.queued??0} · Needs evidence: {report.refresh?.needsReview??0}</Text>
     <Text style={{color:muted}}>AI attempts: {report.ai?.attempted??0} · Completed: {report.ai?.completed??0} · Failed: {report.ai?.failed??0}</Text>
-    {!!report.usage&&<Text style={{color:muted}}>Recorded AI usage: {report.usage.inputTokens} input / {report.usage.outputTokens} output tokens · {report.usage.estimatedUsd==null?'USD cost not configured or unavailable':'Estimated  {report.reserved??0} / {report.dailyLimit??0}</Text>
+    {!!report.usage&&<Text style={{color:muted}}>Recorded AI usage: {report.usage.inputTokens} input / {report.usage.outputTokens} output tokens · {report.usage.estimatedUsd==null?'USD cost not configured or unavailable':'Estimated '+report.usage.estimatedUsd.toFixed(4)+' USD'}</Text>}
+    <Text style={{color:muted}}>Daily AI allowance: {report.reserved??0} / {report.dailyLimit??0}</Text>
     {(report.dailyLimit===0||report.reserved>=report.dailyLimit)&&!!(report.selectedQueue?.queued??report.queue?.queued)&&<Text style={{color:'#A06D35'}}>AI allowance unavailable. Queued reels remain saved for a future authorized run.</Text>}
    </>:<Text style={{color:muted}}>Catalog only · No AI used · No adventures imported</Text>}
   </View>}
