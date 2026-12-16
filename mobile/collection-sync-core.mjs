@@ -1,0 +1,30 @@
+import {taxonomyNames} from './taxonomy-labels.mjs';
+export function reelKey(url){const m=typeof url==='string'&&url.match(/^https?:\/\/(?:www\.|m\.)?instagram\.com\/reels?\/([A-Za-z0-9_-]+)\/?(?:[?#].*)?$/i);return m?m[1]:null;}
+export function knownUrls(state){return [...new Set(state.reels.filter(r=>r.mission&&reelKey(r.url)).map(r=>'https://www.instagram.com/reel/'+reelKey(r.url)+'/'))];}
+export function appendCloudReels(state,payload){
+ const next=JSON.parse(JSON.stringify(state)),known=new Map(next.reels.map(r=>[reelKey(r.url),r])),labels=taxonomyNames(payload.taxonomy||[]);
+ next.taxonomy??={job:{},skill:{}};let added=0;
+ // Remote IDs are from a separate database. Reuse local matching labels by name,
+ // otherwise assign namespaced keys to avoid corrupting existing progression.
+ const remap=(kind,id)=>{
+  const label=labels[kind]?.[id];
+  if(!label)return 'cloud:'+id;
+  const map=next.taxonomy[kind]??(next.taxonomy[kind]={});
+  const existing=Object.keys(map).find(key=>map[key].trim().toLowerCase()===label.trim().toLowerCase());
+  if(existing!==undefined)return existing;
+  const key='cloud:'+id;map[key]=label;return key;
+ };
+ for(const r of payload.reels||[]){
+  const key=reelKey(r.url);if(!key||!r.mission?.identity||!r.mission?.progression||!r.mission?.requirements)continue;
+  const prior=known.get(key);if(prior?.mission)continue;
+  const incoming=JSON.parse(JSON.stringify(r)),p=incoming.mission.progression,req=incoming.mission.requirements;
+  if(Array.isArray(p.job_ids))p.job_ids=p.job_ids.map(id=>remap('job',id));
+  if(Array.isArray(p.skill_ids))p.skill_ids=p.skill_ids.map(id=>remap('skill',id));
+  if(Array.isArray(req.prerequisite_skills))req.prerequisite_skills=req.prerequisite_skills.map(id=>remap('skill',id));
+  incoming.url=prior?.url||'https://www.instagram.com/reel/'+key+'/';
+  if(prior)Object.assign(prior,incoming);else{next.reels.push(incoming);known.set(key,incoming);}
+  added++;
+ }
+ next.collectionSync={collections:payload.collections||[],selected:payload.selected||[],lastSuccessfulSync:payload.lastSuccessfulSync||null,nextScheduledSync:payload.nextScheduledSync||null};
+ return {state:next,added};
+}

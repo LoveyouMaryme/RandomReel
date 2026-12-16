@@ -14,28 +14,12 @@ jobs:
     if: vars.SIDEBLOOM_SYNC_ENABLED == '1' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      SIDEBLOOM_SYNC_ACCOUNT: ${{ vars.SIDEBLOOM_SYNC_ACCOUNT }}
-      SIDEBLOOM_SYNC_COLLECTIONS_JSON: ${{ vars.SIDEBLOOM_SYNC_COLLECTIONS_JSON }}
-      SIDEBLOOM_SYNC_DAILY_AI_LIMIT: ${{ vars.SIDEBLOOM_SYNC_DAILY_AI_LIMIT }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm --prefix ingestion install
-      - run: npm --prefix ingestion test
-      - name: Synchronize selected collections
+      - name: Request refresh from the single Render writer
         env:
-          SIDEBLOOM_DRIVE_OAUTH_JSON: ${{ secrets.SIDEBLOOM_DRIVE_OAUTH_JSON }}
-          OPENAI_API_KEY: ${{ secrets.SIDEBLOOM_SYNC_OPENAI_API_KEY }}
-          OPENAI_MODEL: ${{ vars.SIDEBLOOM_SYNC_OPENAI_MODEL }}
-        run: |
-          set -o pipefail
-          node ingestion/scheduled-sync-cli.mjs run | tee "$RUNNER_TEMP/sidebloom-sync.json"
-          {
-            echo '### SideBloom collection synchronization'
-            echo '```json'
-            cat "$RUNNER_TEMP/sidebloom-sync.json"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          SIDEBLOOM_SYNC_TOKEN: ${{ secrets.SIDEBLOOM_SYNC_TOKEN }}
+        run: node ingestion/trigger-collection-sync.mjs

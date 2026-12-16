@@ -39,7 +39,7 @@ jobs:
           }
           JS
       - name: Verify thumbnail retrieval logic
-        run: node --test thumbnail.test.mjs sandbox.test.mjs journal.test.mjs memory-core.test.mjs journal-index-core.test.mjs reward-core.test.mjs reward-sound-core.test.mjs
+        run: node --test thumbnail.test.mjs sandbox.test.mjs journal.test.mjs memory-core.test.mjs journal-index-core.test.mjs reward-core.test.mjs reward-sound-core.test.mjs collection-sync-core.test.mjs
       - name: Inspect Expo native module resolution
         run: npx expo-modules-autolinking resolve --platform android
       - run: npx expo prebuild --platform android --no-install

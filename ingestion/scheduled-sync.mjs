@@ -31,14 +31,14 @@ export function syncStatus(db,account,now=new Date()){
 // Only the scheduled/manual workflow should write the cloud DB once enabled.
 // A paid attempt consumes a durable daily reservation before the provider call.
 // Manual and scheduled runs share the same local-date budget.
-export async function scheduledSync({store,cloud,folder,head,source,config,provider=null,clock=()=>new Date()}){
+export async function scheduledSync({store,cloud,folder,head,source,config,provider=null,knownUrls=[],clock=()=>new Date()}){
  const {account,collections,dailyLimit}=config,db=store.db;
  if(!Number.isInteger(dailyLimit)||dailyLimit<0||dailyLimit>10)throw Error('Invalid daily AI limit');
  if(dailyLimit&&!provider)throw Error('AI provider configuration required for a positive daily limit');
  schema(db);
  const result=await new CumulativeExports(db).refresh(source,account);
  if(result.status!=='ready')throw Error('No complete export inventory available; no classification attempted');
- const sync=new CollectionSync(store),refresh=sync.apply(result,collections);
+ const sync=new CollectionSync(store),refresh=sync.apply(result,collections,{knownUrls});
  const day=localDay(clock()),budget=db.prepare('SELECT reserved FROM scheduled_sync_budget WHERE account=? AND day=?'),used=budget.get(account,day)?.reserved||0;
  const allowedUrls=select(result.inventory,collections).map(r=>r.url);
  head=await cloud.save(folder,db,head);

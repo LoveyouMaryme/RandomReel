@@ -6,12 +6,29 @@ import {DriveBackup} from './drive-backup.mjs';
 import {driveTokenProvider} from './drive-auth.mjs';
 import {ClassificationStore} from './classification-store.mjs';
 import {OpenAIProvider} from './provider.mjs';
+import {createCollectionHandler} from './collection-api.mjs';
+import {OwnerDriveSource} from './drive-owner-source.mjs';
 import {runCollectionSmoke} from './collection-smoke.mjs';
 
 let status='disabled';
+const collectionHandler=createCollectionHandler({
+ token:process.env.SIDEBLOOM_INTAKE_TOKEN,account:process.env.SIDEBLOOM_SYNC_ACCOUNT,
+ blocked:()=>status==='running',
+ sourceFor:(account,getToken)=>new OwnerDriveSource({account,getToken,allExports:true}),
+ providerFor:()=>new OpenAIProvider(process.env.OPENAI_API_KEY,process.env.OPENAI_MODEL),
+ withStore:async fn=>{
+  let dir,store;try{
+   const getToken=driveTokenProvider(),cloud=new DriveBackup({getToken}),folder=await cloud.folder();
+   dir=mkdtempSync(join(tmpdir(),'sidebloom-api-'));const path=join(dir,'sidebloom.db');
+   const head=await cloud.restore(folder,path);store=new ClassificationStore(path);
+   return await fn({store,cloud,folder,head,getToken});
+  }finally{store?.close();if(dir)rmSync(dir,{recursive:true,force:true});}
+ }
+});
 const server=createServer((req,res)=>{
  res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');
  if(req.method==='GET'&&req.url==='/health'){res.writeHead(200);res.end(JSON.stringify({status:'ok',service:'sidebloom-collection',smoke:status}));}
+ else if(req.url?.startsWith('/v1/collection/'))void collectionHandler(req,res).catch(()=>{if(!res.headersSent)res.writeHead(500);res.end();});
  else{res.writeHead(404);res.end(JSON.stringify({error:'Not found'}));}
 });
 async function smoke(){
