@@ -22,3 +22,25 @@ test('owner discovery reads only matching Saved files and verifies ancestry',asy
  if(u.searchParams.get('alt')==='media')return new Response(contents[id]);
  return Response.json([meta,acc,activity,saved,posts,collections].find(f=>f.id===id));
  }});const result=await latestSnapshot(source,'tester');assert.equal(result.status,'ready');assert.equal(result.inventory.reels.length,1);assert.ok(calls.filter(Boolean).every(q=>!q.includes('private_folder')&&!q.includes('other_account')));});
+
+// Build-time operator check. Never makes paid calls, saves files, or logs names/IDs.
+test('operator probe: inspect real Saved export discovery', {
+ skip:process.env.SIDEBLOOM_DISCOVERY_PROBE!=='1',
+ timeout:120000,
+},async()=>{
+ const account=process.env.SIDEBLOOM_SYNC_ACCOUNT;
+ const source=new OwnerDriveSource({account,getToken:driveTokenProvider(),allExports:true});
+ try{
+  const {chooseSnapshots,readSnapshot}=await import('./drive-snapshot.mjs');
+  const files=await source.list(),candidates=chooseSnapshots(files,source.folders,account);
+  const snapshots=[];
+  for(const candidate of candidates.slice(0,3)){
+   if(!candidate.complete){snapshots.push({status:'incomplete'});continue}
+   try{
+    const {inventory}=await readSnapshot(source,candidate);
+    snapshots.push({status:'ready',collections:inventory.collections.length,hasDoIt:inventory.collections.some(n=>n.trim().toLowerCase()==='do it')});
+   }catch{snapshots.push({status:'read_failed'});}
+  }
+  console.log('SideBloom discovery probe '+JSON.stringify({discovery:source.discovery,snapshots}));
+ }catch{console.log('SideBloom discovery probe '+JSON.stringify({status:'listing_failed'}));}
+});

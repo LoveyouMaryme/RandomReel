@@ -26,18 +26,25 @@ export class OwnerDriveSource extends DriveSource{
   const folders=async(id,query)=>(await this.children(id,"mimeType = '"+FOLDER+"' and ("+query+")")).filter(f=>f.mimeType===FOLDER);
   const roots=(await folders(root.id,"name contains 'meta-'")).filter(f=>META.test(f.name)).sort((a,b)=>String(b.createdTime||'').localeCompare(String(a.createdTime||''))||b.name.localeCompare(a.name));
   this.driveRoot=root.id;
+  this.discovery={metaFolders:roots.length,exports:[]};
   for(const meta of roots){
+   const check={accountFolders:0,activityFolders:0,savedFolders:0,posts:0,collections:0,missingIntegrityMetadata:0};
+   this.discovery.exports.push(check);
    const accounts=(await folders(meta.id,"name contains 'instagram-"+this.account+"-'")).filter(f=>f.name?.toLowerCase().startsWith('instagram-'+this.account+'-'));
-   if(!accounts.length)continue;
+   check.accountFolders=accounts.length;if(!accounts.length)continue;
    if(accounts.length!==1)throw Error('Ambiguous Instagram account export');
    const account=accounts[0];this.folderId=meta.id;this.folders.set(meta.id,meta);this.folders.set(account.id,account);
    const activity=(await folders(account.id,"name = 'your_instagram_activity'")).filter(f=>f.name==='your_instagram_activity');
-   if(activity.length!==1){if(this.allExports)continue;return [];}
+   check.activityFolders=activity.length;if(activity.length!==1){if(this.allExports)continue;return [];}
    this.folders.set(activity[0].id,activity[0]);
    const saved=(await folders(activity[0].id,"name = 'saved'")).filter(f=>f.name==='saved');
-   if(saved.length!==1){if(this.allExports)continue;return [];}
+   check.savedFolders=saved.length;if(saved.length!==1){if(this.allExports)continue;return [];}
    this.folders.set(saved[0].id,saved[0]);
-   const files=(await this.children(saved[0].id,"name = 'saved_posts.json' or name = 'saved_collections.json'")).filter(f=>['saved_posts.json','saved_collections.json'].includes(f.name)&&!f.mimeType?.startsWith('application/vnd.google-apps.')&&/^\d+$/.test(f.size||'')&&Number.isSafeInteger(Number(f.size))&&f.version&&/^[a-f0-9]{32}$/i.test(f.md5Checksum||''));
+   const members=await this.children(saved[0].id,"name = 'saved_posts.json' or name = 'saved_collections.json'");
+   const files=members.filter(f=>['saved_posts.json','saved_collections.json'].includes(f.name)&&!f.mimeType?.startsWith('application/vnd.google-apps.')&&/^\d+$/.test(f.size||'')&&Number.isSafeInteger(Number(f.size))&&f.version&&/^[a-f0-9]{32}$/i.test(f.md5Checksum||''));
+   check.posts=members.filter(f=>f.name==='saved_posts.json').length;
+   check.collections=members.filter(f=>f.name==='saved_collections.json').length;
+   check.missingIntegrityMetadata=check.posts+check.collections-files.length;
    for(const f of files){this.listed.set(f.id,f);this.exportRoots.set(f.id,meta.id);}
    if(!this.allExports)return files;
   }
