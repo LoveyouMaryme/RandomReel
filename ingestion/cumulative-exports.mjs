@@ -2,8 +2,17 @@ import {chooseSnapshots,snapshotSignature,readSnapshot,exportOperation} from './
 import {canonical} from './parser.mjs';
 const scalarFields=['creator','title','description','created_at','thumbnail_url'];
 const union=(a=[],b=[])=>[...new Set([...a,...b])].sort();
-const rank=s=>[s.meta.createdTime||s.accountFolder.createdTime||'',s.meta.name,s.meta.id].join('|');
+const rank=s=>[s.meta.createdTime||s.accountFolder.createdTime||'',s.meta.name,s.meta.id,s.accountFolder.createdTime||'',s.accountFolder.id].join('|');
 const order=(a,b)=>a<b?-1:a>b?1:0;
+// One Meta folder can contain several exports of the same Instagram account.
+// Drive IDs cannot contain '/', making this composite key unambiguous.
+const snapshotKey=s=>s.meta.id+'/'+s.accountFolder.id;
+function legacyKey(row){
+ try{const [meta,accountFolder]=JSON.parse(row.signature);
+  if(typeof meta==='string'&&typeof accountFolder==='string'&&meta===row.folder_id&&accountFolder)return meta+'/'+accountFolder;
+ }catch{}
+ return null;
+}
 
 // Aggregate once per account/reel, rather than storing a full copy of every daily export.
 export class CumulativeExports{
@@ -13,9 +22,13 @@ export class CumulativeExports{
   if(!/^[A-Za-z0-9._]{1,30}$/.test(username||''))throw Error('Specify the Instagram username');
   const account=username.toLowerCase(),db=this.db;
   const snapshots=await exportOperation('list-exports',async()=>chooseSnapshots(await source.list(),source.folders,account));
-  const previous=db.prepare('SELECT signature FROM drive_export_versions WHERE account=? AND folder_id=?');
+  const versions=db.prepare('SELECT folder_id,signature FROM drive_export_versions WHERE account=?').all(account);
+  const previous=new Map(versions.map(row=>[row.folder_id,row.signature]));
+  // Recognize old outer-folder keys without redownloading cached exports.
+  const legacy=versions.map(row=>({row,key:legacyKey(row)})).filter(x=>x.key);
+  for(const {row,key} of legacy)if(!previous.has(key))previous.set(key,row.signature);
   const complete=snapshots.filter(s=>s.complete);
-  const pending=complete.filter(s=>previous.get(account,s.meta.id)?.signature!==snapshotSignature(s)).sort((a,b)=>order(rank(a),rank(b)));
+  const pending=complete.filter(s=>previous.get(snapshotKey(s))!==snapshotSignature(s)).sort((a,b)=>order(rank(a),rank(b)));
   if(pending.length>100)throw Error('More than 100 unprocessed exports; archive older exports or process in a controlled batch');
   const loaded=[];
   for(const s of pending)loaded.push({s,data:await readSnapshot(source,s)});
@@ -30,6 +43,11 @@ export class CumulativeExports{
    const put=db.prepare('INSERT INTO drive_export_reels VALUES (?,?,?,?) ON CONFLICT(account,url) DO UPDATE SET metadata=excluded.metadata,ranks=excluded.ranks');
    const collection=db.prepare('INSERT OR IGNORE INTO drive_export_collections VALUES (?,?)');
    const version=db.prepare('INSERT INTO drive_export_versions VALUES (?,?,?) ON CONFLICT(account,folder_id) DO UPDATE SET signature=excluded.signature');
+   // Upgrade cached version keys atomically with imports, leaving existing
+   // reel metadata and collection membership untouched.
+   const migrate=db.prepare('INSERT OR IGNORE INTO drive_export_versions VALUES (?,?,?)');
+   const removeLegacy=db.prepare('DELETE FROM drive_export_versions WHERE account=? AND folder_id=?');
+   for(const {row,key} of legacy){migrate.run(account,key,row.signature);removeLegacy.run(account,row.folder_id);}
    for(const {s,data} of accepted){
     const sourceRank=rank(s);
     for(const name of data.inventory.collections)collection.run(account,name);
@@ -39,7 +57,7 @@ export class CumulativeExports{
      metadata.hashtags=union(metadata.hashtags,incoming.hashtags);metadata.collections=union(metadata.collections,incoming.collections);
      put.run(account,url,JSON.stringify(metadata),JSON.stringify(ranks));
     }
-    version.run(account,s.meta.id,snapshotSignature(s));
+    version.run(account,snapshotKey(s),snapshotSignature(s));
    }
    const inventory=this.inventory(account),cached=db.prepare('SELECT count(*) n FROM drive_export_versions WHERE account=?').get(account).n;
    db.exec('COMMIT');
