@@ -30,3 +30,29 @@ test('combines full and partial exports, skips incomplete/other account, retains
  }finally{db.close()}
 });
 test('a file version changed during read is not recorded or imported',async()=>{const db=new DatabaseSync(':memory:');try{const c=new CumulativeExports(db),s=fixture();s.add('older','14','DO IT',[['old','Make bread']]);let n=0;s.list=async()=>{if(++n===2)s.files[0]={...s.files[0],version:'2'};return s.files.slice()};const r=await c.refresh(s,'tester');assert.equal(r.status,'pending');assert.equal(r.exports.changedDuringRead,1);assert.equal(r.inventory.reels.length,0);assert.equal((await c.refresh(s,'tester')).exports.newlyProcessed,1)}finally{db.close()}});
+
+
+test('multiple account folders under one Meta root preserve legacy cache and never overwrite each other',async()=>{
+ const db=new DatabaseSync(':memory:');try{
+  const c=new CumulativeExports(db),s=fixture();
+  s.add('original','14','DO IT',[['old','Make bread'],['same','Original caption']]);
+  await c.refresh(s,'tester');
+  // Emulate a database written by the previous production version.
+  db.prepare('UPDATE drive_export_versions SET folder_id=? WHERE account=?').run('original','tester');
+  s.add('copy','14','Gifts',[['new','Make paper flowers'],['same','Copy caption']]);
+  s.folders.get('copyaccount').parents=['original'];
+  s.folders.get('copyaccount').createdTime='2026-12-14T13:00:00Z';
+  s.folders.delete('copy');
+  s.add('partial','14','Incomplete',[],{pending:true});
+  s.folders.get('partialaccount').parents=['original'];s.folders.delete('partial');
+  const result=await c.refresh(s,'tester');
+  assert.equal(result.status,'ready');assert.equal(result.exports.discovered,3);
+  assert.equal(result.exports.newlyProcessed,1);assert.equal(result.exports.alreadyProcessed,1);
+  assert.equal(result.exports.incomplete,1);assert.equal(result.exports.cached,2);
+  assert.equal(s.reads,4);assert.deepEqual(result.inventory.collections,['DO IT','Gifts']);
+  assert.equal(result.inventory.reels.length,3);
+  assert.deepEqual(result.inventory.reels.find(x=>x.url.includes('/same/')).collections,['DO IT','Gifts']);
+  assert.equal(db.prepare('SELECT count(*) n FROM drive_export_versions WHERE folder_id=?').get('original').n,0);
+  const repeat=await c.refresh(s,'tester');assert.equal(repeat.exports.alreadyProcessed,2);assert.equal(repeat.exports.newlyProcessed,0);assert.equal(s.reads,4);
+ }finally{db.close()}
+});
