@@ -5,7 +5,7 @@ import {characterXP, characterLevel, hobbyLevel, jobLevel, levelBand, slotCapaci
 import {calculateReward, durationXP, explorationBonus, estimatedMinutes} from './adventure-reward-core.mjs';
 import {practiceSkill, masteryStage, experienceDifficulty} from './skill-mastery-core.mjs';
 import {migrateProgression} from './progression-migration.mjs';
-import {empty, draw, refuse, assign, abandon, finish, removeAdventure, restoreAdventure, returnToCasino, eligible, recoverDiamond, occupied} from './engine-core.mjs';
+import {empty, draw, refuse, assign, abandon, finish, removeAdventure, restoreAdventure, returnToCasino, casinoEligibility, eligible, recoverDiamond, occupied} from './engine-core.mjs';
 import {appendCloudReels} from './collection-sync-core.mjs';
 import {xpSegments, rewardProgress} from './reward-core.mjs';
 
@@ -196,3 +196,5 @@ test('completion immediately removes mission but preserves journal and permits f
 });
 
 test('intentional retry and partial retry preserve attempts',()=>{const s=empty(),r=reel();s.reels=[r];assign(s,r);finish(s,1,'Memory','failed',3,'independent',30,now);assert.equal(eligible(s).length,0);returnToCasino(s,r.url);assign(s,r);finish(s,2,'Memory','partial',3,'independent',30,now,true);assert.equal(eligible(s).length,1);assert.equal(s.history.length,2);assign(s,r);finish(s,3,'Memory','success',3,'independent',30,now);assert.equal(eligible(s).length,0);assert.equal(s.history.length,3);});
+
+test('casino diagnostics account for every reel without bypassing safety',()=>{const s=empty(),a=reel('a'),b=reel('b'),c=reel('c'),d=reel('d');b.mission=null;c.mission.requirements.safety='unknown';d.mission.identity.kind='inspirational';s.reels=[a,b,c,d,{...a,url:'https://instagram.com/reels/a/?x=1'}];assert.deepEqual(casinoEligibility(s).map(x=>x.reason),['In casino','Awaiting classification','Safety not cleared','Not actionable','Duplicate']);assert.deepEqual(eligible(s),[a]);});

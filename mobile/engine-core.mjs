@@ -21,25 +21,31 @@ export function attemptsFor(state,url) {
 export function returnToCasino(state,url) {
   if (!state.reels.some(r=>identity(r.url)===identity(url)) || isRemoved(state,url) || state.active.some(q=>identity(q.url)===identity(url)) || !attemptsFor(state,url).length) throw Error('Adventure unavailable');
   state.requeued={...state.requeued,[identity(url)]:true};
+  state.excluded=state.excluded.filter(value=>identity(value)!==identity(url));
+}
+export function casinoEligibility(state) {
+  const active=new Set(state.active.map(q=>identity(q.url)));
+  const retired=new Set(state.history.filter(q=>['success','partial','failed'].includes(q.outcome)&&!state.requeued?.[identity(q.url)]).map(q=>identity(q.url)));
+  const excluded=new Set(state.excluded.map(identity)), removed=new Set(state.removed.map(identity));
+  const seen=new Set();
+  return state.reels.map(reel=>{
+    const key=identity(reel.url), mission=reel.mission;
+    let reason;
+    if(removed.has(key)) reason='Removed';
+    else if(active.has(key)) reason='Active';
+    else if(retired.has(key)) reason='Attempted';
+    else if(excluded.has(key)) reason='Deferred';
+    else if(!mission?.identity?.kind) reason='Awaiting classification';
+    else if(mission.identity.kind!=='actionable') reason='Not actionable';
+    else if(typeof mission.identity.objective!=='string'||!mission.identity.objective.trim()) reason='Missing objective';
+    else if(mission.requirements?.safety!=='clear') reason='Safety not cleared';
+    else if(seen.has(key)) reason='Duplicate';
+    else {reason='In casino';seen.add(key);}
+    return {reel,reason};
+  });
 }
 export function eligible(state) {
-  const blocked = new Set([
-    ...state.active.map(q=>q.url),
-    ...state.history.filter(q=>['success','partial','failed'].includes(q.outcome)&&!state.requeued?.[identity(q.url)]).map(q=>q.url),
-    ...state.excluded,
-    ...state.removed
-  ].filter(Boolean).map(identity));
-  const seen = new Set();
-  return state.reels.filter(reel => {
-    const key = identity(reel.url);
-    if (!(reel.mission?.identity?.kind === 'actionable'
-    && reel.mission.identity.objective?.trim()
-    && reel.mission.requirements?.safety === 'clear'
-    && !blocked.has(key)
-    && !seen.has(key))) return false;
-    seen.add(key);
-    return true;
-  });
+  return casinoEligibility(state).filter(row=>row.reason==='In casino').map(row=>row.reel);
 }
 export const occupied = state => state.active.length;
 function requireSlot(state) {
@@ -88,6 +94,7 @@ export function refuse(state) {
 export function removeAdventure(state, url) {
   if (!state.reels.some(reel => reel.url === url)) throw Error('Unknown reel');
   if (!isRemoved(state, url)) state.removed.push(url);
+  if(state.requeued) delete state.requeued[identity(url)];
   if (state.offer === url) state.offer = null;
   state.excluded = state.excluded.filter(value => value !== url);
   for (const quest of state.active.filter(item => item.url === url)) {
