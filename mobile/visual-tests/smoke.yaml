@@ -10,6 +10,34 @@ name: RandomReel visual smoke journey
 - assertVisible:
     id: roll-quest
 - takeScreenshot: play
+# Profile is globally available; settings are anchored below locked future features.
+- tapOn:
+    id: open-profile-menu
+- assertVisible:
+    id: profile-settings
+- assertVisible:
+    id: profile-friends-locked
+- takeScreenshot: profile-drawer
+- tapOn:
+    id: profile-settings
+- assertVisible:
+    id: settings-instagram-imports
+- takeScreenshot: profile-settings
+- tapOn:
+    id: settings-instagram-imports
+- assertVisible:
+    id: settings-lists-to-sync
+- assertNotVisible:
+    id: private-beta-token
+- takeScreenshot: instagram-settings
+- tapOn: "Beta access"
+- assertVisible:
+    id: private-beta-token
+- tapOn:
+    id: profile-back
+- tapOn:
+    id: profile-close
+- assertVisible: "Your everyday adventure"
 - tapOn: "Journal"
 - assertVisible: "Journal"
 - assertVisible: "100 XP earned"
@@ -111,6 +139,13 @@ name: RandomReel visual smoke journey
 - tapOn: "Character"
 - assertVisible: "Your adventurer"
 - takeScreenshot: character
+- tapOn:
+    id: open-profile-menu
+- assertVisible:
+    id: profile-settings
+- tapOn:
+    id: profile-close
+- assertVisible: "Your adventurer"
 - tapOn: "Play"
 - scrollUntilVisible:
     element: "Ready to start"
