@@ -1,4 +1,4 @@
-import {chooseSnapshots,snapshotSignature,readSnapshot} from './drive-snapshot.mjs';
+import {chooseSnapshots,snapshotSignature,readSnapshot,exportOperation} from './drive-snapshot.mjs';
 import {canonical} from './parser.mjs';
 const scalarFields=['creator','title','description','created_at','thumbnail_url'];
 const union=(a=[],b=[])=>[...new Set([...a,...b])].sort();
@@ -12,7 +12,7 @@ export class CumulativeExports{
  async refresh(source,username){
   if(!/^[A-Za-z0-9._]{1,30}$/.test(username||''))throw Error('Specify the Instagram username');
   const account=username.toLowerCase(),db=this.db;
-  const snapshots=chooseSnapshots(await source.list(),source.folders,account);
+  const snapshots=await exportOperation('list-exports',async()=>chooseSnapshots(await source.list(),source.folders,account));
   const previous=db.prepare('SELECT signature FROM drive_export_versions WHERE account=? AND folder_id=?');
   const complete=snapshots.filter(s=>s.complete);
   const pending=complete.filter(s=>previous.get(account,s.meta.id)?.signature!==snapshotSignature(s)).sort((a,b)=>order(rank(a),rank(b)));
@@ -21,7 +21,7 @@ export class CumulativeExports{
   for(const s of pending)loaded.push({s,data:await readSnapshot(source,s)});
   // Verify each pair against the current listing, not just the latest folder.
   // A newer incomplete export must never block an older complete export.
-  const after=loaded.length?chooseSnapshots(await source.list(),source.folders,account):snapshots;
+  const after=loaded.length?await exportOperation('relist-exports',async()=>chooseSnapshots(await source.list(),source.folders,account)):snapshots;
   const stable=new Set(after.filter(s=>s.complete).map(snapshotSignature));
   const accepted=loaded.filter(x=>stable.has(snapshotSignature(x.s)));
   db.exec('BEGIN IMMEDIATE');

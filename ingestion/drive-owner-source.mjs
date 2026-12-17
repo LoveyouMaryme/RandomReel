@@ -1,4 +1,5 @@
 import {DriveSource} from './drive-source.mjs';
+import {exportOperation} from './drive-snapshot.mjs';
 const FOLDER='application/vnd.google-apps.folder';
 const META=/^meta-\d{4}-[A-Za-z]{3}-\d{2}-\d{2}-\d{2}-\d{2}$/;
 const validId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{8,200}$/.test(x)&&x!=='root';
@@ -22,11 +23,11 @@ export class OwnerDriveSource extends DriveSource{
  }
  async list(){
   this.listed=new Map();this.folders=new Map();this.exportRoots=new Map();
-  const root=await(await this.request('files/root',{fields:'id,mimeType,trashed'})).json();
+  const root=await exportOperation('list-root',async()=>(await this.request('files/root',{fields:'id,mimeType,trashed'})).json());
   if(!validId(root.id)||root.mimeType!==FOLDER||root.trashed)throw Error('Dedicated Drive root unavailable');
   if(this.expectedRoot&&root.id!==this.expectedRoot)throw Error('Export authorization points to a different Drive');
-  const folders=async(id,query)=>(await this.children(id,"mimeType = '"+FOLDER+"' and ("+query+")")).filter(f=>f.mimeType===FOLDER);
-  const visible=(await folders(root.id,"name contains 'meta-'")).filter(f=>META.test(f.name));
+  const folders=async(id,query,operation)=>(await exportOperation(operation,()=>this.children(id,"mimeType = '"+FOLDER+"' and ("+query+")"))).filter(f=>f.mimeType===FOLDER);
+  const visible=(await folders(root.id,"name contains 'meta-'","list-meta-folders")).filter(f=>META.test(f.name));
   const byId=new Map(visible.map(f=>[f.id,f]));
   this.driveRoot=root.id;
   this.discovery={metaFolders:visible.length,explicit:{added:0,unavailable:0,outsideRoot:0,http:{}},exports:[]};
@@ -42,17 +43,17 @@ export class OwnerDriveSource extends DriveSource{
   for(const meta of roots){
    const check={accountFolders:0,activityFolders:0,savedFolders:0,posts:0,collections:0,missingIntegrityMetadata:0};
    this.discovery.exports.push(check);
-   const accounts=(await folders(meta.id,"name contains 'instagram-"+this.account+"-'")).filter(f=>f.name?.toLowerCase().startsWith('instagram-'+this.account+'-'));
+   const accounts=(await folders(meta.id,"name contains 'instagram-"+this.account+"-'","list-account-folders")).filter(f=>f.name?.toLowerCase().startsWith('instagram-'+this.account+'-'));
    check.accountFolders=accounts.length;if(!accounts.length)continue;
    if(accounts.length!==1)throw Error('Ambiguous Instagram account export');
    const account=accounts[0];this.folderId=meta.id;this.folders.set(meta.id,meta);this.folders.set(account.id,account);
-   const activity=(await folders(account.id,"name = 'your_instagram_activity'")).filter(f=>f.name==='your_instagram_activity');
+   const activity=(await folders(account.id,"name = 'your_instagram_activity'","list-activity-folders")).filter(f=>f.name==='your_instagram_activity');
    check.activityFolders=activity.length;if(activity.length!==1){if(this.allExports)continue;return [];}
    this.folders.set(activity[0].id,activity[0]);
-   const saved=(await folders(activity[0].id,"name = 'saved'")).filter(f=>f.name==='saved');
+   const saved=(await folders(activity[0].id,"name = 'saved'","list-saved-folders")).filter(f=>f.name==='saved');
    check.savedFolders=saved.length;if(saved.length!==1){if(this.allExports)continue;return [];}
    this.folders.set(saved[0].id,saved[0]);
-   const members=await this.children(saved[0].id,"name = 'saved_posts.json' or name = 'saved_collections.json'");
+   const members=await exportOperation('list-saved-files',()=>this.children(saved[0].id,"name = 'saved_posts.json' or name = 'saved_collections.json'"));
    const files=members.filter(f=>['saved_posts.json','saved_collections.json'].includes(f.name)&&!f.mimeType?.startsWith('application/vnd.google-apps.')&&/^\d+$/.test(f.size||'')&&Number.isSafeInteger(Number(f.size))&&f.version&&/^[a-f0-9]{32}$/i.test(f.md5Checksum||''));
    check.posts=members.filter(f=>f.name==='saved_posts.json').length;
    check.collections=members.filter(f=>f.name==='saved_collections.json').length;
