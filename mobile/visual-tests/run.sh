@@ -63,9 +63,7 @@ adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 
 node mobile/visual-tests/fixture.mjs "$RUNNER_TEMP/randomreel-fixture.db"
 # Start the unmodified release APK once, so Expo creates its own SQLite directory.
 ensure_foreground
-adb root
-adb wait-for-device
-[[ "$(adb shell id -u | tr -d '\r')" == 0 ]]
+ensure_adb_uid 0 root
 db=''
 for i in $(seq 1 40); do
   db="$(adb shell 'find /data/user/0/com.randomreel.app -name randomreel-mobile.db -type f 2>/dev/null | head -n 1' | tr -d '\r')"
@@ -77,8 +75,7 @@ adb shell am force-stop com.randomreel.app
 adb push "$RUNNER_TEMP/randomreel-fixture.db" /data/local/tmp/randomreel-fixture.db
 # Preserve the app-created database inode, owner and SELinux label.
 adb shell "cat /data/local/tmp/randomreel-fixture.db > '$db' && rm -f '$db-wal' '$db-shm' '$db-journal' /data/local/tmp/randomreel-fixture.db"
-adb unroot
-adb wait-for-device
+ensure_adb_uid 2000 unroot
 ensure_foreground
 adb logcat -d > visual-results/preflight-logcat.txt
 # Keep startup diagnostics, then isolate logs for this attempt.
