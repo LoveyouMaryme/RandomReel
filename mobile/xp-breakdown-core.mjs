@@ -17,3 +17,14 @@ export function xpBreakdownRows(quest) {
   return keys.filter(key => values[key] !== 0)
     .map(key => ({key, label: LABELS[key], xp: values[key]}));
 }
+
+export function journalHighlight(quest) {
+  const events = quest?.discoveries || [];
+  const mastery = events.find(e => e.kind === 'skill' && e.event === 'mastery');
+  const discovery = events.find(e => e.kind === 'skill' && e.event === 'discovery');
+  if (mastery) return {icon:'ribbon-outline',text:'Mastery achieved: '+mastery.title,event:mastery};
+  if (quest?.independence_milestone) return {icon:'ribbon-outline',text:'A new milestone in skill independence.'};
+  if (discovery) return {icon:'sparkles-outline',text:'New skill discovered: '+discovery.title,event:discovery};
+  if (quest?.reward_breakdown?.exploration > 0) return {icon:'leaf-outline',text:'You stepped outside your comfort zone!'};
+  return null;
+}

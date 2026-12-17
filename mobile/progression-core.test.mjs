@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {xpBreakdownRows} from './xp-breakdown-core.mjs';
+import {xpBreakdownRows, journalHighlight} from './xp-breakdown-core.mjs';
 import assert from 'node:assert/strict';
 import {characterXP, characterLevel, hobbyLevel, jobLevel, levelBand, slotCapacity, diamondCapacity, adventureCapacity} from './progression-core.mjs';
 import {calculateReward, durationXP, explorationBonus, estimatedMinutes} from './adventure-reward-core.mjs';
@@ -162,4 +162,13 @@ test('recorded XP contributions reconcile across outcomes and survive save round
   }
   assert.deepEqual(xpBreakdownRows({xp:100}),[]);
   assert.deepEqual(xpBreakdownRows({xp:100,reward_breakdown:{personal:2}}),[]);
+});
+
+test('journal highlights only exceptional recorded events, at most one', () => {
+  assert.equal(journalHighlight({xp:92}),null);
+  assert.equal(journalHighlight({reward_breakdown:{time:50,exploration:0}}),null);
+  assert.match(journalHighlight({reward_breakdown:{exploration:10}}).text,/comfort zone/);
+  assert.match(journalHighlight({independence_milestone:true}).text,/independence/);
+  const event={kind:'skill',event:'mastery',id:'2',title:'Baking'};
+  assert.equal(journalHighlight({discoveries:[event],independence_milestone:true,reward_breakdown:{exploration:10}}).event,event);
 });

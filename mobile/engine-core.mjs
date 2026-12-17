@@ -1,3 +1,4 @@
+import {masteryStage as independenceStage} from './skill-mastery-core.mjs';
 import {rewardMilestones} from './reward-core.mjs';
 import {journalMilestones} from './journal-index-core.mjs';
 import {validReflection} from './journal-core.mjs';
@@ -123,7 +124,12 @@ export function finish(state, id, after, outcome, difficulty, independence, acti
   for (const [target, values] of [[state.attributes, reward.attrs], [state.jobs, reward.jobs]]) {
     for (const [key, value] of Object.entries(values)) target[key] = (target[key] || 0) + value;
   }
-  state.history.push({...quest, after, outcome, difficulty, independence, activeMinutes: minutes, xp: reward.xp,
+  const independenceMilestone = outcome === 'success' && ['independent','advanced'].includes(independence) && [...new Set(quest.mission?.progression?.skill_ids || [])].some(id => {
+    const previous = independenceStage(prior.mastery[id]);
+    const next = independenceStage(state.mastery[id]);
+    return previous !== next && ['capable','confident'].includes(next);
+  });
+  state.history.push({...quest, after, outcome, difficulty, independence, activeMinutes: minutes, xp: reward.xp, independence_milestone: independenceMilestone,
     reward_breakdown: reward.breakdown, gains: {attributes: reward.attrs, jobs: reward.jobs},
     discoveries: rewardMilestones(prior, state, quest), journal_milestones: journalMilestones(prior, state),
     finished_at: new Date(now).toISOString()});

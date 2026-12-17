@@ -334,10 +334,8 @@ name: RandomReel visual smoke journey
 # The approved shimmer intentionally loops until the card closes.
 # Wait for the completed fill state, not for all motion to cease.
 - takeScreenshot: reward-summary
-- scrollUntilVisible:
-    element: "Why you earned XP"
-    direction: DOWN
-- takeScreenshot: reward-xp-breakdown
+- assertNotVisible:
+    id: reward-xp-breakdown
 - extendedWaitUntil:
     visible:
       id: reward-continue
@@ -371,7 +369,8 @@ name: RandomReel visual smoke journey
 - tapOn:
     id: 'journal-xp-.*'
 - scrollUntilVisible:
-    element: "Why you earned XP"
+    element:
+      id: "journal-xp-breakdown-.*"
     direction: DOWN
 - takeScreenshot: journal-xp-breakdown
 - tapOn: "Play"
