@@ -60,11 +60,16 @@ export function calculateReward(mission, assessment, state, now) {
   const time = durationXP(activeMinutes);
   const autonomy = INDEPENDENCE_XP[independence];
   const exploration = explorationBonus(state, progression.primary_attribute, now);
-  const xp = Math.round((40 + 10 * personal + time + autonomy) * OUTCOME[outcome]) + exploration;
+  const base = 40;
+  const challenge = 10 * personal;
+  const subtotal = base + challenge + time + autonomy;
+  const adjusted = Math.round(subtotal * OUTCOME[outcome]);
+  const xp = adjusted + exploration;
+  const contributions = {base, challenge, time, autonomy, outcome: adjusted - subtotal, exploration};
   const mastery = {...state.mastery};
   for (const id of new Set(progression.skill_ids || [])) {
     mastery[id] = practiceSkill(mastery[id], outcome, independence, progression.skill_complexity?.[id]);
   }
   return {xp, ...distributeXP(xp, progression), mastery,
-    breakdown: {intrinsic, experience, perceived: difficulty, personal, time, autonomy, outcome: OUTCOME[outcome], exploration}};
+    breakdown: {intrinsic, experience, perceived: difficulty, personal, time, autonomy, outcome: OUTCOME[outcome], exploration, contributions}};
 }

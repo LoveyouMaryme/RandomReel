@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {xpBreakdownRows} from './xp-breakdown-core.mjs';
 import assert from 'node:assert/strict';
 import {characterXP, characterLevel, hobbyLevel, jobLevel, levelBand, slotCapacity, diamondCapacity, adventureCapacity} from './progression-core.mjs';
 import {calculateReward, durationXP, explorationBonus, estimatedMinutes} from './adventure-reward-core.mjs';
@@ -122,6 +123,7 @@ test('zero wallet abandonment frees slot, full wallet never banks progress, comp
   finish(state,id,'I tried',assessment.outcome,assessment.difficulty,assessment.independence,30,now);
   assert.equal(state.balance,1);
   assert.equal(state.xp,82);
+  assert.equal(xpBreakdownRows(state.history.at(-1)).reduce((sum,row)=>sum+row.xp,0),82);
   assert.throws(()=>finish(state,id,'Again','success',3,'independent',30,now));
   state.balance=state.cap;
   state.progress=2;
@@ -149,4 +151,15 @@ test('versioned migration preserves historical data, unlocks and old evidence; n
   assert.equal(migrated.balance,7);
   assert.equal(adventureCapacity(migrated),7);
   assert.equal(migrateProgression(migrated),migrated);
+});
+
+test('recorded XP contributions reconcile across outcomes and survive save round trip', () => {
+  for (const outcome of ['success','partial','failed']) {
+    const reward = calculateReward(reel().mission, {...assessment,outcome}, empty(), now);
+    const quest = JSON.parse(JSON.stringify({xp:reward.xp,reward_breakdown:reward.breakdown}));
+    assert.equal(xpBreakdownRows(quest).reduce((sum,row)=>sum+row.xp,0),reward.xp);
+    assert.ok(xpBreakdownRows(quest).some(row=>row.key==='base'));
+  }
+  assert.deepEqual(xpBreakdownRows({xp:100}),[]);
+  assert.deepEqual(xpBreakdownRows({xp:100,reward_breakdown:{personal:2}}),[]);
 });
