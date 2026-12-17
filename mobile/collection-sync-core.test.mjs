@@ -18,3 +18,33 @@ test('collection visibility is opt-in, searchable, and survives catalog payloads
  assert.deepEqual(next.collectionSync.visibleCollections,['DO IT']);
  assert.deepEqual(next.collectionSync.selected,['First']);
 });
+
+test('saved sync choices are independent of visibility and survive server status refresh',async()=>{
+ const {selectedCollectionNames,withCollectionPreference,collectionPickerRows}=await import('./collection-sync-core.mjs');
+ const collections=['DO IT','Gifts','Hidden','Café'].map(name=>({name,reels:1}));
+ const original={xp:42,reels:[],collectionSync:{collections,selected:['DO IT'],visibleCollections:['DO IT']}};
+ const selected=withCollectionPreference(original,'selection',['Gifts','Hidden','Gifts']);
+ assert.deepEqual(selectedCollectionNames(selected.collectionSync),['Gifts','Hidden']);
+ assert.deepEqual(selected.collectionSync.selected,['DO IT']);
+ assert.deepEqual(original.collectionSync.visibleCollections,['DO IT']);
+ const hidden=withCollectionPreference(selected,'visibility',['Café']);
+ assert.deepEqual(selectedCollectionNames(hidden.collectionSync),['Gifts','Hidden']);
+ assert.deepEqual(hidden.collectionSync.visibleCollections,['Café']);
+ const status=appendCloudReels(hidden,{collections,selected:['DO IT']}).state;
+ assert.deepEqual(selectedCollectionNames(status.collectionSync),['Gifts','Hidden']);
+ assert.equal(status.xp,42);assert.equal(status.reels.length,0);
+ assert.throws(()=>withCollectionPreference(original,'selection',[]));
+ assert.deepEqual(collectionPickerRows(collections,{visible:['DO IT'],selected:['Hidden']}).map(c=>c.name),['DO IT','Hidden']);
+ assert.deepEqual(collectionPickerRows(collections,{visible:['DO IT'],query:'cafe'}).map(c=>c.name),['Café']);
+ assert.equal(collectionPickerRows(collections,{kind:'visibility'}).length,4);
+});
+test('compact sync status reports server counts without fabricating missing values',async()=>{
+ const {collectionReport}=await import('./collection-sync-core.mjs');
+ assert.equal(collectionReport({}).queued,null);
+ assert.equal(collectionReport({}).dailyLimit,null);
+ const lastSummary={selectedQueue:{queued:336},queue:{queued:500},dailyLimit:50,refresh:{needsReview:10}};
+ const state=appendCloudReels({reels:[]},{collections:[],selected:[],lastSummary,aiAttemptsReservedToday:12}).state;
+ assert.deepEqual(collectionReport(state.collectionSync),{queued:336,needsReview:10,dailyLimit:50,reserved:12,summary:lastSummary});
+ assert.equal(collectionReport(state.collectionSync,{kind:'discover'}).queued,336);
+ assert.equal(collectionReport(state.collectionSync,{kind:'refresh',selectedQueue:{queued:0},dailyLimit:50,reserved:50}).queued,0);
+});
