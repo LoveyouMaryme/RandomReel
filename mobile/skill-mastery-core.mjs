@@ -27,7 +27,7 @@ export function masteryStage(state = {}) {
   if (points >= 65 && attempts >= 10 && successes >= 4) return 'confident';
   if (points >= 35 && attempts >= 5 && successes >= 2) return 'capable';
   if (points >= 15 && attempts >= 3) return 'practicing';
-  return attempts > 0 ? 'discovered' : 'undiscovered';
+  return attempts > 0 || state.legacyDiscovered ? 'discovered' : 'undiscovered';
 }
 
 export function experienceDifficulty(intrinsic, skillIds, mastery) {
