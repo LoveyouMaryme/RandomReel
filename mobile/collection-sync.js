@@ -39,7 +39,7 @@ export function useCollectionSync({state,token,onToken,onApply,onCatalog,onPrefe
      payload=await request(token.trim(),'/status');
     }
    }else{
-    const options=action==='discover'?{method:'POST'}:{method:'POST',body:JSON.stringify({collections:selected,knownUrls(state)})};
+    const options=action==='discover'?{method:'POST'}:{method:'POST',body:JSON.stringify({collections:selected,knownUrls:knownUrls(state)})};
     const {job}=await request(token.trim(),action==='discover'?'/discover':'/refresh',options);
     SD(job.diagnostics||null);
     for(let i=0;i<120;i++){
