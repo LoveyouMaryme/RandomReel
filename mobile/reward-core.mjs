@@ -9,20 +9,20 @@ export const ATTRIBUTE_PALETTE=Object.freeze({
 });
 export const iconPalette=key=>ATTRIBUTE_PALETTE[key]||['#EAE2D8','#465744','Unknown','sparkles-outline'];
 export const rewardLevel = characterLevel;
-export function xpBand(x, l = hobbyLevel(x)) {
- const band = levelBand(x, 'hobby', l);
+export function xpBand(x, l = characterLevel(x)) {
+ const band = levelBand(x, 'character', l);
  return {l, high: band.high, f: band.fraction};
 }
-export function xpSegments(from, to) {
+export function xpSegments(from, to, kind = 'character') {
  const result = [];
  let x = from;
  while (x < to) {
-  const band = levelBand(x, 'hobby');
+  const band = levelBand(x, kind);
   const end = band.capped ? to : Math.min(to, band.high);
   result.push({from:x, to:end, l:band.level});
   x = end;
  }
- return result.length ? result : [{from,to,l:hobbyLevel(from)}];
+ return result.length ? result : [{from,to,l:levelBand(from, kind).level}];
 }
 export function attributeRows(before,after){return Object.entries(after.attributes||{}).filter(([k,v])=>v>(before.attributes?.[k]||0)).map(([k,to])=>({key:k,from:before.attributes?.[k]||0,to}))}
 export function rewardMilestones(before,after,quest){const p=quest?.mission?.progression||{},rows=[];for(const [kind,group,ids] of [['job','jobs',p.job_ids],['skill','mastery',p.skill_ids]]){for(const id of new Set(ids||[])){const prior=before[group]?.[id],next=after[group]?.[id];if(!next||!knownLabel(after,kind,id))continue;const title=labelName(after,kind,id),base={kind,id:String(id),title,icon:labelIcon(title,kind),attribute:p.primary_attribute||null};if(prior===undefined)rows.push({...base,event:'discovery'});else if(kind==='job'&&jobLevel(next)>jobLevel(prior))rows.push({...base,event:'level',level:jobLevel(next)});}}return rows}
@@ -38,8 +38,8 @@ export function rewardPresentation(before,after,quest){return {hobbies:hobbyMile
 
 // Level-local labels and two-tone reward bar share the same boundaries.
 // On rollover, only earned XP that belongs to the new level is shown.
-export function rewardProgress(from, value, l = hobbyLevel(value)) {
- const band = levelBand(value, 'hobby', l);
+export function rewardProgress(from, value, l, kind = 'character') {
+ const band = levelBand(value, kind, l);
  if (band.capped) return {current:band.low, required:band.low, existing:1, earned:0};
  const span = band.high - band.low;
  const total = Math.max(0, Math.min(span, value - band.low));
