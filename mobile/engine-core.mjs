@@ -2,7 +2,7 @@ import {rewardMilestones} from './reward-core.mjs';
 import {journalMilestones} from './journal-index-core.mjs';
 import {validReflection} from './journal-core.mjs';
 import {characterLevel, slotCapacity, adventureCapacity, walletCapacity} from './progression-core.mjs';
-import {calculateReward, estimatedMinutes, validDuration} from './adventure-reward-core.mjs';
+import {calculateReward, validDuration} from './adventure-reward-core.mjs';
 import {PROGRESSION_VERSION} from './progression-migration.mjs';
 import {reelKey} from './collection-sync-core.mjs';
 
@@ -112,7 +112,7 @@ export function unlockWallet(state) {
 export function finish(state, id, after, outcome, difficulty, independence, activeMinutes, now = Date.now()) {
   const quest = state.active.find(item => item.id === id);
   if (!quest || !validReflection(after)) throw Error('Complete all journal fields');
-  const minutes = activeMinutes ?? quest.assessment?.activeMinutes ?? estimatedMinutes(quest.mission);
+  const minutes = activeMinutes ?? quest.assessment?.activeMinutes;
   if (!validDuration(minutes)) throw Error('Enter your active duration');
   const prior = {jobs: {...state.jobs}, mastery: {...state.mastery}, xp: state.xp, attributes: {...state.attributes}};
   const reward = calculateReward(quest.mission, {outcome, difficulty, independence, activeMinutes: minutes}, state, now);
