@@ -22,7 +22,8 @@
     "react-native-svg": "15.12.1",
     "expo-asset": "~12.0.0",
     "expo-font": "~14.0.0",
-    "expo-video": "~3.0.0"
+    "expo-video": "~3.0.0",
+    "expo-secure-store": "~15.0.8"
   },
   "overrides": {
     "expo-asset": "$expo-asset",
