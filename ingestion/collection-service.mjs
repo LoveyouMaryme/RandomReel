@@ -9,6 +9,7 @@ import {OpenAIProvider} from './provider.mjs';
 import {createCollectionHandler} from './collection-api.mjs';
 import {OwnerDriveSource,ownerExportIds} from './drive-owner-source.mjs';
 import {runCollectionSmoke} from './collection-smoke.mjs';
+import {localDay} from './scheduled-sync.mjs';
 
 let status='disabled';
 const collectionHandler=createCollectionHandler({
@@ -54,4 +55,14 @@ async function refreshCatalogOnRequest(){
   if(res.status!==202)console.error('SideBloom startup catalog discovery was not accepted');
  }catch{console.error('SideBloom startup catalog discovery could not start')}
 }
-server.listen(Number(process.env.PORT)||8080,process.env.HOST||'0.0.0.0',()=>{console.log('SideBloom collection service listening');void smoke().finally(refreshCatalogOnRequest)});
+async function startup(){
+ if(process.env.SIDEBLOOM_SYNC_BULK_DAY===localDay(new Date())){
+  // Internal call uses the same single-writer handler, saved collection selection,
+  // daily reservations and verified checkpoints. Never expose the beta token.
+  const req={headers:{authorization:'Bearer '+process.env.SIDEBLOOM_INTAKE_TOKEN},method:'POST',url:'/v1/collection/refresh',async *[Symbol.asyncIterator](){}};
+  await collectionHandler(req,{writeHead(code){console.log('SideBloom bulk startup response: '+code)},end(){}},{bulkStartup:true});
+  return;
+ }
+ await smoke();await refreshCatalogOnRequest();
+}
+server.listen(Number(process.env.PORT)||8080,process.env.HOST||'0.0.0.0',()=>{console.log('SideBloom collection service listening');void startup().catch(()=>console.error('SideBloom startup failed; inspect logs before retrying'))});
