@@ -7,7 +7,7 @@ const MONTH_MS = 30 * 86400000;
 export const isCompleted = outcome => Object.hasOwn(OUTCOME, outcome);
 export const validDuration = minutes => Number.isInteger(minutes) && minutes >= 1 && minutes <= 10080;
 export function estimatedMinutes(mission) {
-  const minutes = mission?.requirements?.estimated_minutes ?? mission?.requirements?.time_minutes ?? mission?.requirements?.duration_minutes;
+  const minutes = mission?.requirements?.active_minutes?.maximum ?? mission?.requirements?.estimated_minutes ?? mission?.requirements?.time_minutes ?? mission?.requirements?.duration_minutes;
   return validDuration(minutes) ? minutes : null;
 }
 export function durationXP(minutes) {
