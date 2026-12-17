@@ -71,3 +71,29 @@ test('separate export credential does not replace the storage credential',async(
  assert.equal(await exportDriveTokenProvider(env,options)(),'export');
  assert.equal(await exportDriveTokenProvider({SIDEBLOOM_DRIVE_OAUTH_JSON:auth('backup')},options)(),'backup');
 });
+
+
+test('cumulative discovery accepts multiple matching account subtrees without reading unrelated accounts',async()=>{
+ const copy=folder('copy_account','instagram-tester-2026-12-15-copy',meta.id);
+ const copyActivity=folder('copy_activity','your_instagram_activity',copy.id),copySaved=folder('copy_saved','saved',copyActivity.id);
+ const incomplete=folder('partial_account','instagram-tester-2026-12-15-partial',meta.id);
+ const other=folder('other_account','instagram-other-2026-12-15-copy',meta.id);
+ const copyPosts={...posts,id:'copy_posts',parents:[copySaved.id]},copyCollections={...collections,id:'copy_collections',parents:[copySaved.id]};
+ const children={[root.id]:[meta],[meta.id]:[acc,copy,incomplete,other],[acc.id]:[activity],[activity.id]:[saved],[saved.id]:[posts,collections],[copy.id]:[copyActivity],[copyActivity.id]:[copySaved],[copySaved.id]:[copyPosts,copyCollections],[incomplete.id]:[]};
+ const all=[meta,acc,activity,saved,posts,collections,copy,copyActivity,copySaved,copyPosts,copyCollections,incomplete,other];
+ const seen=[];
+ const source=new OwnerDriveSource({account:'tester',allExports:true,getToken:async()=> 'mock',fetcher:async raw=>{
+  const u=new URL(raw),id=u.pathname.split('/').pop();
+  if(id==='root')return Response.json(root);
+  if(id==='files'){const p=u.searchParams.get('q').match(/^'([^']+)'/)[1];seen.push(p);assert.ok(children[p]);return Response.json({files:children[p]})}
+  if(u.searchParams.get('alt')==='media')return new Response(id==='copy_posts'?contents.posts_file:id==='copy_collections'?contents.collection_file:contents[id]);
+  return Response.json(all.find(f=>f.id===id));
+ }});
+ const {chooseSnapshots,readSnapshot}=await import('./drive-snapshot.mjs');
+ const snapshots=chooseSnapshots(await source.list(),source.folders,'tester');
+ assert.equal(snapshots.length,3);assert.equal(snapshots.filter(s=>s.complete).length,2);
+ for(const s of snapshots.filter(s=>s.complete))assert.equal((await readSnapshot(source,s)).inventory.reels.length,1);
+ assert.equal(source.discovery.exports[0].accountFolders,3);
+ assert.equal(source.discovery.exports[0].posts,2);assert.equal(source.discovery.exports[0].collections,2);
+ assert.ok(!seen.includes(other.id));assert.ok(!source.folders.has(other.id));
+});

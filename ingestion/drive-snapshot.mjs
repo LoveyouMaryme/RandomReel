@@ -25,7 +25,7 @@ export function chooseSnapshots(files,folders,account){
   const members=saved.length===1?files.filter(x=>x.parents?.[0]===saved[0].id&&names.includes(x.name)):[];
   candidates.push({accountFolder:f,meta,files:members,complete:names.every(n=>members.filter(x=>x.name===n).length===1)});
  }
- candidates.sort((a,b)=>String(b.meta.createdTime||b.accountFolder.createdTime||'').localeCompare(String(a.meta.createdTime||a.accountFolder.createdTime||''))||b.meta.name.localeCompare(a.meta.name)||b.meta.id.localeCompare(a.meta.id));
+ candidates.sort((a,b)=>String(b.meta.createdTime||b.accountFolder.createdTime||'').localeCompare(String(a.meta.createdTime||a.accountFolder.createdTime||''))||b.meta.name.localeCompare(a.meta.name)||b.meta.id.localeCompare(a.meta.id)||String(b.accountFolder.createdTime||'').localeCompare(String(a.accountFolder.createdTime||''))||b.accountFolder.id.localeCompare(a.accountFolder.id));
  return candidates;
 }
 export function chooseSnapshot(files,folders,account){return chooseSnapshots(files,folders,account)[0]||null;}
