@@ -25,6 +25,11 @@ name: RandomReel visual smoke journey
 - takeScreenshot: profile-photo-settings
 - tapOn:
     id: profile-back
+- extendedWaitUntil:
+    visible:
+      id: profile-settings
+    timeout: 10000
+- assertNotVisible: "Choose from gallery"
 - tapOn:
     id: profile-settings
 - assertVisible:
@@ -42,6 +47,12 @@ name: RandomReel visual smoke journey
     id: private-beta-token
 - tapOn:
     id: profile-back
+- extendedWaitUntil:
+    visible:
+      id: settings-lists-to-sync
+    timeout: 10000
+- assertNotVisible:
+    id: private-beta-token
 - tapOn:
     id: profile-close
 - extendedWaitUntil:
