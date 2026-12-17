@@ -36,10 +36,9 @@ class QueueSelectionCounts{
 // Only the scheduled/manual workflow should write the cloud DB once enabled.
 // A paid attempt consumes a durable daily reservation before the provider call.
 // Manual and scheduled runs share the same local-date budget.
-export async function scheduledSync({store,cloud,folder,head,source,config,provider=null,knownUrls=[],clock=()=>new Date(),onStage=()=>{}}){
+export async function scheduledSync({store,cloud,folder,head,source,config,provider=null,providerFactory=null,knownUrls=[],clock=()=>new Date(),onStage=()=>{}}){
  const {account,collections,dailyLimit}=config,db=store.db;
  if(!Number.isInteger(dailyLimit)||dailyLimit<0||dailyLimit>10)throw Error('Invalid daily AI limit');
- if(dailyLimit&&!provider)throw Error('AI provider configuration required for a positive daily limit');
  schema(db);
  onStage('export');
  const result=await new CumulativeExports(db).refresh(source,account);
@@ -56,6 +55,8 @@ export async function scheduledSync({store,cloud,folder,head,source,config,provi
  let ai={attempted:0,completed:0,failed:0,interrupted:0};
  const limit=Math.max(0,dailyLimit-used);
  if(limit){
+  provider??=providerFactory?.();
+  if(!provider)throw Error('AI provider configuration required for a positive daily limit');
   const reserve=db.prepare('INSERT INTO scheduled_sync_budget(account,day,reserved) VALUES (?,?,1) ON CONFLICT(account,day) DO UPDATE SET reserved=reserved+1');
   ai=await classifyCloud({store,cloud,folder,head,provider,limit,allowedUrls,beforeAttempt:()=>{
    if(localDay(clock())!==day|| (budget.get(account,day)?.reserved||0)>=dailyLimit)throw Error('Daily classification allowance exhausted');
