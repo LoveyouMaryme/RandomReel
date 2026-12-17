@@ -67,7 +67,7 @@ test('selected refresh imports only selected reels and does not initialize AI fo
   {id:'saved',name:'saved',parents:['activity']}
  ].map(f=>[f.id,f]));
  const files=['saved_posts.json','saved_collections.json'].map((name,i)=>({id:String(i),name,parents:['saved'],size:'10',version:'1',md5Checksum:'hash'}));
- const collection=(name,id)=>({label_values:[{label:'Name',value:name},{title:'Media',dict:[{dict:[{label:'URL',href:'https://instagram.com/reel/'+id+'/'}]}]}]});
+ const collection=(name,id)=>({label_values:[{label:'Name',value:name},{title:'Media',dict:[{dict:[{label:'URL',href:'https://instagram.com/reel/'+id+'/'},{label:'Caption',value:'Make a lovely gift from paper'}]}]}]});
  const docs=[collection('DO IT','chosen'),collection('Other','unselected')];
  const source={folders,list:async()=>files,download:async f=>Buffer.from(JSON.stringify(f.id==='1'?docs:[]))};
  let generation=1;
