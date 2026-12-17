@@ -399,7 +399,7 @@ name: RandomReel visual smoke journey
     visible: "Active quests"
     timeout: 10000
 
-- assertVisible:
+- assertNotVisible:
     id: roulette-winning-card
 - takeScreenshot: roulette-landing
 

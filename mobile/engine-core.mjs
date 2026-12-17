@@ -14,13 +14,25 @@ export const rejectionCount = (state, url) => state.refusals[url] || 0;
 export const finalDecision = (state, url) => rejectionCount(state, url) >= 2;
 export const isRemoved = (state, url) => state.removed.some(value => value === url || (reelKey(url) && reelKey(value) === reelKey(url)));
 
+const identity = url => reelKey(url) ? 'instagram:'+reelKey(url) : url;
 export function eligible(state) {
-  return state.reels.filter(reel => reel.mission?.identity?.kind === 'actionable'
+  const blocked = new Set([
+    ...state.active.map(q=>q.url),
+    ...state.history.filter(q=>q.outcome==='success'||q.outcome==='partial').map(q=>q.url),
+    ...state.excluded,
+    ...state.removed
+  ].filter(Boolean).map(identity));
+  const seen = new Set();
+  return state.reels.filter(reel => {
+    const key = identity(reel.url);
+    if (!(reel.mission?.identity?.kind === 'actionable'
     && reel.mission.identity.objective?.trim()
     && reel.mission.requirements?.safety === 'clear'
-    && !isRemoved(state, reel.url)
-    && !state.active.some(quest => quest.url === reel.url)
-    && !state.excluded.includes(reel.url));
+    && !blocked.has(key)
+    && !seen.has(key))) return false;
+    seen.add(key);
+    return true;
+  });
 }
 export const occupied = state => state.active.length;
 function requireSlot(state) {

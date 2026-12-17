@@ -172,3 +172,25 @@ test('journal highlights only exceptional recorded events, at most one', () => {
   const event={kind:'skill',event:'mastery',id:'2',title:'Baking'};
   assert.equal(journalHighlight({discoveries:[event],independence_milestone:true,reward_breakdown:{exploration:10}}).event,event);
 });
+
+test('casino excludes completed identities, including historical aliases and reimports', () => {
+  const state=empty(), done=reel('done'), partial=reel('partial'), failed=reel('failed'), fresh=reel('fresh');
+  state.reels=[done,partial,failed,fresh,{...fresh,url:'https://instagram.com/reels/fresh/?igsh=x'}];
+  state.history=[{url:'https://instagram.com/reels/done/?igsh=x',outcome:'success'},{url:partial.url,outcome:'partial'},{url:failed.url,outcome:'failed'}];
+  assert.deepEqual(eligible(state).map(r=>r.url),[failed.url,fresh.url]);
+  assert.throws(()=>assign(state,done),/unavailable/);
+  state.reels=state.reels.filter(r=>r!==done);
+  const synced=appendCloudReels(state,{reels:[done]}).state;
+  assert.ok(!eligible(synced).some(r=>r.url===done.url));
+  assert.deepEqual(eligible(JSON.parse(JSON.stringify(synced))).map(r=>r.url),[failed.url,fresh.url]);
+  state.reels=[done,partial]; state.offer=done.url;
+  assert.throws(()=>draw(state),/No eligible/);
+});
+test('completion immediately removes mission but preserves journal and permits failed retries',()=>{
+  for(const outcome of ['success','partial','failed']){
+    const state=empty(), item=reel();state.reels=[item];assign(state,item);
+    finish(state,state.active[0].id,'Memory',outcome,3,'independent',30,now);
+    assert.equal(state.history.length,1);
+    assert.equal(eligible(state).length,outcome==='failed'?1:0);
+  }
+});
