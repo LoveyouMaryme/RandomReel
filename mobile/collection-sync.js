@@ -70,7 +70,7 @@ export default function CollectionRefresh({state,token,onToken,onApply,onCatalog
   <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Ionicons name="cloud-download-outline" size={22} color={ink}/><Text style={{color:ink,fontSize:18,fontWeight:'600'}}>Instagram collections</Text></View>
   <Text style={{color:muted,fontSize:12}}>Nightly target: 10 PM Montréal · Automatic schedule not enabled yet</Text>
   <Text style={{color:muted,fontSize:12}}>Last sync: {date}</Text>
-  <TextInput value={token} onChangeText={onToken} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="Private beta token" editable={!busy} style={{backgroundColor:'#fff',borderRadius:10,padding:12,color:ink}}/>
+  <TextInput value={token} onChangeText={onToken} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="Private beta token" editable={!busy&&!disabled} style={{backgroundColor:'#fff',borderRadius:10,padding:12,color:ink}}/>
   {button(collections.length?'Reconnect / check status':'Connect to Google Drive inventory',()=>run('status'),!token.trim())}
   {button('Refresh collection list',()=>run('discover'),!token.trim())}
   {!!collections.length&&<>
