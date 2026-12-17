@@ -25,7 +25,7 @@ export function appendCloudReels(state,payload){
   if(prior)Object.assign(prior,incoming);else{next.reels.push(incoming);known.set(key,incoming);}
   added++;
  }
- next.collectionSync={...next.collectionSync,collections:payload.collections||[],selected:payload.selected||[],lastSuccessfulSync:payload.lastSuccessfulSync||null,nextScheduledSync:payload.nextScheduledSync||null};
+ next.collectionSync={...next.collectionSync,collections:payload.collections||[],selected:payload.selected||[],lastSuccessfulSync:payload.lastSuccessfulSync||null,nextScheduledSync:payload.nextScheduledSync||null,lastSummary:payload.summary||payload.lastSummary||next.collectionSync?.lastSummary||null,aiAttemptsReservedToday:payload.aiAttemptsReservedToday??next.collectionSync?.aiAttemptsReservedToday??null};
  return {state:next,added};
 }
 
@@ -38,4 +38,25 @@ export function visibleCollectionNames(collections,preferred,selected=[]){
 export function matchesCollectionName(name,query){
  const fold=value=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().trim();
  return fold(name).includes(fold(query));
+}
+
+ // A saved local selection stays intact when a read-only status check returns
+ // the previously synchronized server selection.
+export function selectedCollectionNames(info={}){
+ return [...new Set(Array.isArray(info.preferredSelected)?info.preferredSelected:Array.isArray(info.selected)?info.selected:[])];
+}
+export function withCollectionPreference(state,kind,names){
+ if(kind!=='selection'&&kind!=='visibility')throw Error('Unknown collection preference');
+ const info=state.collectionSync||{},allowed=new Set((info.collections||[]).map(c=>c.name));
+ const clean=[...new Set(names)].filter(n=>allowed.has(n));
+ if(kind==='selection'&&!clean.length)throw Error('Choose at least one collection to sync');
+ return {...state,collectionSync:{...info,[kind==='selection'?'preferredSelected':'visibleCollections']:clean}};
+}
+export function collectionPickerRows(collections,{visible=[],selected=[],query='',showAll=false,kind='selection'}={}){
+ const include=new Set([...visible,...selected]);
+ return collections.filter(c=>matchesCollectionName(c.name,query)&&(kind==='visibility'||showAll||query.trim()||include.has(c.name)));
+}
+export function collectionReport(info={},report=null){
+ const value=report?.kind==='refresh'?report:info.lastSummary;
+ return {queued:value?.selectedQueue?.queued??value?.queue?.queued??null,needsReview:value?.refresh?.needsReview??null,dailyLimit:value?.dailyLimit??null,reserved:report?.reserved??info.aiAttemptsReservedToday??null,summary:value||null};
 }

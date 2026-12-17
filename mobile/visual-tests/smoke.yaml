@@ -10,6 +10,54 @@ name: RandomReel visual smoke journey
 - assertVisible:
     id: roll-quest
 - takeScreenshot: play
+# Profile is globally available; settings are anchored below locked future features.
+- tapOn:
+    id: open-profile-menu
+- assertVisible:
+    id: profile-settings
+- assertVisible:
+    id: profile-friends-locked
+- takeScreenshot: profile-drawer
+- tapOn:
+    id: profile-edit-photo
+- assertVisible: "Take a photo"
+- assertVisible: "Choose from gallery"
+- takeScreenshot: profile-photo-settings
+- tapOn:
+    id: profile-back
+- extendedWaitUntil:
+    visible:
+      id: profile-settings
+    timeout: 10000
+- assertNotVisible: "Choose from gallery"
+- tapOn:
+    id: profile-settings
+- assertVisible:
+    id: settings-instagram-imports
+- takeScreenshot: profile-settings
+- tapOn:
+    id: settings-instagram-imports
+- assertVisible:
+    id: settings-lists-to-sync
+- assertNotVisible:
+    id: private-beta-token
+- takeScreenshot: instagram-settings
+- tapOn: "Beta access"
+- assertVisible:
+    id: private-beta-token
+- tapOn:
+    id: profile-back
+- extendedWaitUntil:
+    visible:
+      id: settings-lists-to-sync
+    timeout: 10000
+- assertNotVisible:
+    id: private-beta-token
+- tapOn:
+    id: profile-close
+- extendedWaitUntil:
+    visible: "Your everyday adventure"
+    timeout: 10000
 - tapOn: "Journal"
 - assertVisible: "Journal"
 - assertVisible: "100 XP earned"
@@ -110,7 +158,16 @@ name: RandomReel visual smoke journey
 - tapOn: "Back to journal"
 - tapOn: "Character"
 - assertVisible: "Your adventurer"
+- assertNotVisible: "Change profile picture"
+- assertNotVisible: "Enter sandbox"
 - takeScreenshot: character
+- tapOn:
+    id: open-profile-menu
+- assertVisible:
+    id: profile-settings
+- tapOn:
+    id: profile-close
+- assertVisible: "Your adventurer"
 - tapOn: "Play"
 - scrollUntilVisible:
     element: "Ready to start"
@@ -321,10 +378,21 @@ name: RandomReel visual smoke journey
 
 # Regression: the reported Sandbox state has 2/3 active slots and 1 refusal.
 - tapOn: "Character"
+- assertNotVisible: "Enter sandbox"
+- tapOn:
+    id: open-profile-menu
+- tapOn:
+    id: profile-settings
 - scrollUntilVisible:
-    element: "Enter sandbox"
-    direction: UP
-- tapOn: "Enter sandbox"
+    element:
+      id: settings-sandbox
+    direction: DOWN
+- tapOn:
+    id: settings-sandbox
+- assertVisible: "Adventure mode is active"
+- takeScreenshot: sandbox-settings
+- tapOn:
+    id: sandbox-switch-mode
 - extendedWaitUntil:
     visible: "SANDBOX · TEST SAVE"
     timeout: 15000
