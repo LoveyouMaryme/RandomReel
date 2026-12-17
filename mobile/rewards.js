@@ -5,7 +5,7 @@ import {Ionicons} from '@expo/vector-icons';
 import {labelIcon} from './taxonomy-labels.mjs';
 import GoldParticles from './gold-particles';
 import {level} from './engine';
-import {hobbyLevel, characterXP, adventureCapacity, slotCapacity} from './progression-core.mjs';
+import {hobbyLevel, characterXP, adventureCapacity} from './progression-core.mjs';
 import {xpSoundPlan,XP_SOUND_TIMING} from './reward-sound-core.mjs';
 import {iconPalette,rewardProgress,xpSegments,attributeRows,rewardPresentation,refusalWallet,REFUSAL_ANIMATION} from './reward-core.mjs';
 const gold='#DCC180',cream='#F6EBD3',ink='#193D2D',accent='#B49458',earnedGold='#EBD18B';
@@ -13,7 +13,7 @@ function Emblem({job,title}){if(job&&!/bak|cook|chef|pastry|food/i.test(title||'
 
 function Bar({progress,height,moving}){return <View style={{height,backgroundColor:'#E2DBCE',borderRadius:8,overflow:'hidden',flexDirection:'row'}}><View style={{height,backgroundColor:accent,width:(progress.existing*100)+'%'}}/><View style={{height,backgroundColor:earnedGold,width:(progress.earned*100)+'%'}}>{moving&&progress.earned>0&&<View style={{position:'absolute',right:0,top:0,bottom:0,width:Math.min(6,height),backgroundColor:'#FFF6D2',borderRadius:3}}/>}</View></View>}
 function Counter({row,active,overall,onSound,onDone}){
- const [display,D]=useState({value:row.from,l:hobbyLevel(row.from)}),[moving,M]=useState(false);
+ const [display,D]=useState({value:row.from,l:(overall?level:hobbyLevel)(row.from)}),[moving,M]=useState(false);
  useEffect(()=>{
   if(!active)return;
   let live=true,animation,listener,timer,release;
@@ -21,7 +21,7 @@ function Counter({row,active,overall,onSound,onDone}){
   async function run(){
    const reduced=await AccessibilityInfo.isReduceMotionEnabled().catch(()=>false);
    if(!live)return;
-   const segments=xpSegments(row.from,row.to),plan=xpSoundPlan(overall,segments.length);
+   const segments=xpSegments(row.from,row.to,overall?'character':'hobby'),plan=xpSoundPlan(overall,segments.length);
    if(!reduced){await onSound?.(plan.fill);if(!live)return;M(true)}
    for(let i=0;i<segments.length;i++){
     if(!live)return;
@@ -33,7 +33,7 @@ function Counter({row,active,overall,onSound,onDone}){
     if(listener!=null){driver.removeListener(listener);listener=null}
    }
    if(!live)return;
-   D({value:row.to,l:hobbyLevel(row.to)});M(false);
+   D({value:row.to,l:(overall?level:hobbyLevel)(row.to)});M(false);
    // Let the final visual state paint, then play just one resolution.
    await new Promise(resolve=>{release=resolve;timer=setTimeout(resolve,0)});
    if(!live)return;
@@ -45,7 +45,7 @@ function Counter({row,active,overall,onSound,onDone}){
   run();
   return()=>{live=false;animation?.stop();clearTimeout(timer);release?.();if(listener!=null){driver.removeListener(listener);listener=null}};
  },[active]);
- const p=iconPalette(row.key),progress=rewardProgress(row.from,display.value,display.l),counterStyle={color:moving?ink:'#77796E',fontWeight:moving?'600':'400',fontSize:11,fontVariant:['tabular-nums']};
+ const p=iconPalette(row.key),progress=rewardProgress(row.from,display.value,display.l,overall?'character':'hobby'),counterStyle={color:moving?ink:'#77796E',fontWeight:moving?'600':'400',fontSize:11,fontVariant:['tabular-nums']};
  return overall?<View testID="reward-overall-progress" style={{gap:4,width:'100%'}}><View style={{flexDirection:'row',gap:12,alignItems:'center'}}><Text style={{color:ink,fontWeight:'500'}}>Lv. {display.l}</Text><View style={{flex:1}}><Bar progress={progress} height={12} moving={moving}/></View></View><Text style={{...counterStyle,textAlign:'right'}}>{progress.current} / {progress.required} XP</Text></View>:<View style={{flexDirection:'row',gap:11,alignItems:'center',paddingVertical:8}}><View style={{width:36,height:36,borderRadius:18,backgroundColor:p[0],alignItems:'center',justifyContent:'center'}}><Ionicons name={p[3]} size={21} color={p[1]}/></View><View style={{flex:1,gap:5}}><Text style={{fontSize:13,color:'#465744'}}>{p[2]} · Lv. {display.l}</Text><Bar progress={progress} height={4} moving={moving}/><Text style={counterStyle}>{progress.current} / {progress.required} XP</Text></View><Text style={{fontSize:13,color:accent}}>+{row.to-row.from}</Text></View>
 }
 function RefusalWallet({wallet}){
