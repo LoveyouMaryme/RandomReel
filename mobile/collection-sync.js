@@ -113,7 +113,7 @@ export function CollectionToken({sync}){
 export function CollectionPicker({sync,kind,onSaved}){
  const isVisibility=kind==='visibility';
  const [draft,D]=useState(()=>isVisibility?sync.visible:sync.selected),[query,Q]=useState(''),[all,A]=useState(false);
- const data=collectionPickerRows(sync.collections,{visible:sync.visible,selected:draft,query,showAll:all,kind});
+ const data=collectionPickerRows(sync.collections,{visible:sync.visible,selected:[...sync.selected,...draft],query,showAll:all,kind});
  return <View style={{flex:1,gap:10}}>
   <Text style={styles.muted}>{isVisibility?'Choose which lists appear in the list picker. Hiding a list does not change what syncs or delete adventures.':'Choose which collections SideBloom will import. Preferences take effect on your next sync.'}</Text>
   <TextInput value={query} onChangeText={Q} placeholder="Search collections" accessibilityLabel="Search collection names" autoCorrect={false} style={styles.input}/>
