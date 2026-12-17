@@ -30,7 +30,7 @@ test('contribution filter remains independent of hobby and search',()=>{
  assert.deepEqual(journalSections(rows,{contribution:{group:'jobs',key:7},hobby:'manual'}),[]);
 });
 test('only actual recorded milestones appear, including future player/hobby crossings',()=>{
- const events=journalMilestones({xp:90,attributes:{creative:99}},{xp:110,attributes:{creative:110}});
+ const events=journalMilestones({xp:90,attributes:{creative:39}},{xp:110,attributes:{creative:50}});
  assert.deepEqual(events.map(m=>[m.kind,m.level]),[['player',2],['hobby',2]]);
  const q={journal_milestones:events,discoveries:[{kind:'skill',attribute:'manual',event:'discovery',title:'Kneading'}]};
  assert.equal(entryMilestones(q).length,3);assert.equal(entryMilestones(q,'creative').length,1);
