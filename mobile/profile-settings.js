@@ -20,12 +20,12 @@ function MenuItem({title,icon,subtitle,onPress,coming=false,disabled=false,testI
 function Group({title,children}){return <View style={{gap:8,marginBottom:18}}><Text style={styles.group}>{title}</Text><View style={styles.groupCard}>{children}</View></View>}
 export default function ProfileDrawer({route,onNavigate,onBack,onClose,photo,onPhoto,onRemovePhoto,sync,mode,feedback,vibrate,onFeedback,onVibrate,onImport,onSwitchMode,onDebug,onResetSandbox,gameBusy}){
  const page=route[route.length-1]||'profile',width=Math.min(useWindowDimensions().width*.90,430);
- const anim=useRef(new Animated.Value(0)).current,closing=useRef(false),reduceMotion=useRef(false);
+ const anim=useRef(new Animated.Value(0)).current,closing=useRef(false),reduceMotion=useRef(false),closeTimer=useRef(null);
  useEffect(()=>{
   let live=true;AccessibilityInfo.isReduceMotionEnabled().catch(()=>false).then(reduced=>{if(!live||closing.current)return;reduceMotion.current=reduced;if(reduced)anim.setValue(1);else Animated.timing(anim,{toValue:1,duration:300,easing:Easing.out(Easing.cubic),useNativeDriver:true}).start()});
-  return()=>{live=false;anim.stopAnimation()};
+  return()=>{live=false;clearTimeout(closeTimer.current);anim.stopAnimation()};
  },[anim]);
- function close(){if(closing.current)return;closing.current=true;Animated.timing(anim,{toValue:0,duration:reduceMotion.current?0:220,easing:Easing.in(Easing.cubic),useNativeDriver:true}).start(()=>onClose())}
+ function close(){if(closing.current)return;closing.current=true;let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(closeTimer.current);onClose()};if(reduceMotion.current){finish();return;}closeTimer.current=setTimeout(finish,450);Animated.timing(anim,{toValue:0,duration:220,easing:Easing.in(Easing.cubic),useNativeDriver:true}).start(finish)}
  function back(){if(route.length>1)onBack();else close()}
  const picker=page==='lists'||page==='visible';
  const unavailable=mode!=='adventure';
