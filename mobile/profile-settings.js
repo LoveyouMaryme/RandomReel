@@ -1,6 +1,7 @@
 import React,{useEffect,useRef} from 'react';
-import {View,Text,Pressable,ScrollView,Modal,Animated,Easing,StyleSheet,Image,SafeAreaView,KeyboardAvoidingView,Platform,AccessibilityInfo,useWindowDimensions,Switch} from 'react-native';
+import {View,Text,Pressable,ScrollView,Modal,Animated,Easing,StyleSheet,Image,KeyboardAvoidingView,Platform,AccessibilityInfo,useWindowDimensions,Switch} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
+import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {CollectionConnection,CollectionToken,CollectionPicker,CollectionAI,CollectionDiagnostics,SyncButton} from './collection-sync';
 const ink='#405344',green='#315844',muted='#77796E',locked='#90948B',bg='#FAF7F2';
 const titles={profile:'',settings:'Settings',imports:'Instagram & imports',connection:'Google Drive',token:'Beta access',lists:'Lists to sync',visible:'Visible collections',ai:'AI imports',diagnostics:'Sync report',feedback:'Sounds & haptics',advanced:'Advanced tools',sandbox:'Sandbox',photo:'Profile picture'};
@@ -75,11 +76,12 @@ export default function ProfileDrawer({route,onNavigate,onBack,onClose,photo,onP
   </Group>}
  </>;
  else if(page==='advanced')body=<><Text style={styles.small}>Local inventory tools are for recovery and testing. Importing a SQLite database replaces the current {mode} save.</Text><SyncButton title="Import SQLite inventory" secondary disabled={sync.busy} onPress={onImport}/></>;
- return <Modal visible transparent animationType="none" onRequestClose={back} supportedOrientations={['portrait','landscape']}>
+ return <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={back} supportedOrientations={['portrait','landscape']}>
+  <SafeAreaProvider style={{flex:1}}>
   <View style={styles.overlay}>
    <Animated.View style={[StyleSheet.absoluteFillObject,{backgroundColor:'#25382B',opacity:anim.interpolate({inputRange:[0,1],outputRange:[0,.40]})}]}><Pressable accessibilityRole="button" accessibilityLabel="Close profile drawer" style={{flex:1}} onPress={close}/></Animated.View>
    <Animated.View accessibilityViewIsModal style={[styles.drawer,{width,transform:[{translateX:anim.interpolate({inputRange:[0,1],outputRange:[width+10,0]})}]}]}>
-    <SafeAreaView style={{flex:1}}><KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1}}>
+    <SafeAreaView style={{flex:1}} edges={['top','bottom','left','right']}><KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1}}>
      <View style={styles.header}>{route.length>1&&<Pressable testID="profile-back" accessibilityRole="button" accessibilityLabel="Back in settings" onPress={back} style={styles.iconButton}><Ionicons name="arrow-back" size={23} color={green}/></Pressable>}<Text style={[styles.title,{flex:1}]}>{titles[page]}</Text><Pressable testID="profile-close" accessibilityRole="button" accessibilityLabel="Close profile menu" onPress={close} style={styles.iconButton}><Ionicons name="close" size={24} color={green}/></Pressable></View>
      {picker?<View style={{flex:1,padding:15}}>{body}</View>:<ScrollView key={page} style={{flex:1}} contentContainerStyle={{paddingHorizontal:16,paddingTop:8,paddingBottom:18,gap:8}} keyboardShouldPersistTaps="handled">{body}</ScrollView>}
      {['imports','connection','token','lists','visible','ai','diagnostics'].includes(page)&&!!(sync.error||sync.message)&&<Text accessibilityLiveRegion="polite" style={[styles.small,{paddingHorizontal:16,paddingBottom:8,color:sync.error?'#A34338':muted}]}>{sync.error||sync.message}</Text>}
@@ -87,6 +89,7 @@ export default function ProfileDrawer({route,onNavigate,onBack,onClose,photo,onP
     </KeyboardAvoidingView></SafeAreaView>
    </Animated.View>
   </View>
+  </SafeAreaProvider>
  </Modal>
 }
 const styles=StyleSheet.create({overlay:{flex:1,alignItems:'flex-end'},drawer:{height:'100%',backgroundColor:bg,borderTopLeftRadius:22,borderBottomLeftRadius:22,overflow:'hidden',elevation:10,shadowColor:'#25382B',shadowOpacity:.2,shadowRadius:15},row:{flexDirection:'row',alignItems:'center',gap:8},avatar:{backgroundColor:'#E8EDDF',borderColor:'#D5DECE',borderWidth:1,alignItems:'center',justifyContent:'center',overflow:'hidden'},header:{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:15,paddingTop:12,paddingBottom:10},title:{fontSize:21,fontWeight:'600',color:ink},iconButton:{width:40,height:40,alignItems:'center',justifyContent:'center'},editPhoto:{position:'absolute',right:-3,bottom:-2,width:26,height:26,borderRadius:13,backgroundColor:green,borderColor:bg,borderWidth:2,alignItems:'center',justifyContent:'center'},identity:{alignItems:'center',gap:7,paddingTop:5,paddingBottom:18},beta:{fontSize:11,color:'#6F846D',backgroundColor:'#E8EDDF',borderRadius:15,paddingHorizontal:10,paddingVertical:5},group:{fontSize:11,letterSpacing:1.1,textTransform:'uppercase',color:'#7E897B',fontWeight:'600'},groupCard:{borderRadius:13,borderWidth:1,borderColor:'#E2E5DC',backgroundColor:'#FFFDF8',overflow:'hidden'},item:{minHeight:55,paddingHorizontal:12,paddingVertical:12,flexDirection:'row',alignItems:'center',gap:10,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:'#E5E8DE'},lockedItem:{backgroundColor:'#F2F2ED'},itemTitle:{fontSize:14,fontWeight:'600',color:ink},small:{fontSize:12,lineHeight:18,color:muted},soon:{fontSize:10,color:'#81877C',backgroundColor:'#E9EBE5',paddingHorizontal:5,paddingVertical:3,borderRadius:4},footer:{backgroundColor:'#F1F2E9',borderTopWidth:1,borderTopColor:'#E0E5D8',paddingHorizontal:15,paddingTop:9,paddingBottom:14,gap:6},status:{backgroundColor:'#EEF2E9',borderColor:'#DCE4D8',borderWidth:1,borderRadius:13,padding:13,gap:7}});
