@@ -3,7 +3,7 @@ import {View,Text,Pressable,ScrollView,Modal,Animated,Easing,StyleSheet,Image,Sa
 import {Ionicons} from '@expo/vector-icons';
 import {CollectionConnection,CollectionToken,CollectionPicker,CollectionAI,CollectionDiagnostics,SyncButton} from './collection-sync';
 const ink='#405344',green='#315844',muted='#77796E',locked='#90948B',bg='#FAF7F2';
-const titles={profile:'',settings:'Settings',imports:'Instagram & imports',connection:'Google Drive',token:'Beta access',lists:'Lists to sync',visible:'Visible collections',ai:'AI imports',diagnostics:'Sync report',feedback:'Sounds & haptics',advanced:'Advanced tools'};
+const titles={profile:'',settings:'Settings',imports:'Instagram & imports',connection:'Google Drive',token:'Beta access',lists:'Lists to sync',visible:'Visible collections',ai:'AI imports',diagnostics:'Sync report',feedback:'Sounds & haptics',advanced:'Advanced tools',sandbox:'Sandbox'};
 export function ProfileAvatar({photo,onPress,disabled=false}){
  return <Pressable testID="open-profile-menu" accessibilityRole="button" accessibilityLabel="Open profile menu" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={[styles.avatar,{width:38,height:38,borderRadius:19,opacity:disabled?.5:1}]}>
  {photo?<Image source={{uri:photo}} style={StyleSheet.absoluteFillObject} resizeMode="cover"/>:<Ionicons name="person-outline" color={green} size={21}/>}
@@ -18,7 +18,7 @@ function MenuItem({title,icon,subtitle,onPress,coming=false,disabled=false,testI
  </Pressable>
 }
 function Group({title,children}){return <View style={{gap:8,marginBottom:18}}><Text style={styles.group}>{title}</Text><View style={styles.groupCard}>{children}</View></View>}
-export default function ProfileDrawer({route,onNavigate,onBack,onClose,photo,sync,mode,feedback,vibrate,onFeedback,onVibrate,onImport}){
+export default function ProfileDrawer({route,onNavigate,onBack,onClose,photo,sync,mode,feedback,vibrate,onFeedback,onVibrate,onImport,onSwitchMode,onDebug,onResetSandbox,gameBusy}){
  const page=route[route.length-1]||'profile',width=Math.min(useWindowDimensions().width*.90,430);
  const anim=useRef(new Animated.Value(0)).current,closing=useRef(false),reduceMotion=useRef(false);
  useEffect(()=>{
@@ -41,6 +41,7 @@ export default function ProfileDrawer({route,onNavigate,onBack,onClose,photo,syn
   <Group title="Account & connections">{item('Account','person-outline',null,'Manage your personal information',{coming:true})}{item('Instagram & imports','cloud-download-outline','imports',unavailable?'Available in Adventure mode':(sync.connected?'Connected':'Not connected')+' · '+sync.selected.length+' selected collections',{disabled:unavailable,testID:'settings-instagram-imports'})}</Group>
   <Group title="Make it yours">{item('Notifications','notifications-outline',null,undefined,{coming:true})}{item('Sounds & haptics','volume-medium-outline','feedback','Sound and vibration for this session')}{item('Appearance','color-palette-outline',null,undefined,{coming:true})}</Group>
   <Group title="More">{item('Privacy & data','shield-checkmark-outline',null,undefined,{coming:true})}{item('Subscription','sparkles-outline',null,undefined,{coming:true})}{item('Advanced diagnostics','pulse-outline','diagnostics','Synchronization report',{disabled:unavailable})}{item('Advanced tools','construct-outline','advanced','Local inventory import')}</Group>
+  <Group title="Testing">{item('Sandbox','flask-outline','sandbox',mode==='sandbox'?'Active · Separate test save':'Experiment without affecting your progress',{testID:'settings-sandbox'})}</Group>
  </>;
  else if(page==='imports')body=<>
   <View style={styles.status}><View style={styles.row}><View style={{width:7,height:7,borderRadius:4,backgroundColor:sync.connected?'#679870':'#B9BDB1'}}/><Text style={styles.itemTitle}>{sync.connected?'Connected to Google Drive':'Connection not verified'}</Text></View><Text style={styles.small}>{sync.info.lastSuccessfulSync?'Last synced '+new Date(sync.info.lastSuccessfulSync).toLocaleString():'Not yet synchronized'}</Text></View>
@@ -54,6 +55,17 @@ export default function ProfileDrawer({route,onNavigate,onBack,onClose,photo,syn
  else if(page==='ai')body=<CollectionAI sync={sync}/>;
  else if(page==='diagnostics')body=<CollectionDiagnostics sync={sync}/>;
  else if(page==='feedback')body=<View style={styles.groupCard}>{[['Sounds',feedback,onFeedback],['Haptics',vibrate,onVibrate]].map(([label,value,change])=><View style={styles.item} key={label}><Text style={[styles.itemTitle,{flex:1}]}>{label}</Text><Switch accessibilityLabel={label} value={value} onValueChange={change} trackColor={{true:'#759376',false:'#D8DCD2'}}/></View>)}<Text style={[styles.small,{padding:12}]}>These are the existing session sound and vibration preferences.</Text></View>;
+ else if(page==='sandbox')body=<>
+  <View style={styles.status}><View style={styles.row}><Ionicons name="flask-outline" size={23} color={green}/><Text style={styles.itemTitle}>{mode==='sandbox'?'Sandbox is active':'Adventure mode is active'}</Text></View><Text style={styles.small}>Sandbox is a separate local test save. Experiment freely without affecting your real adventure progress.</Text></View>
+  <SyncButton testID="sandbox-switch-mode" title={mode==='sandbox'?'Return to adventure':'Enter sandbox'} disabled={gameBusy} onPress={()=>onSwitchMode(mode==='sandbox'?'adventure':'sandbox')}/>
+  {mode==='sandbox'&&<Group title="Test controls">
+   <MenuItem title="Grant 1,000 XP" icon="sparkles-outline" disabled={gameBusy} onPress={()=>onDebug('xp')}/>
+   <MenuItem title="Refill refusals" icon="diamond-outline" disabled={gameBusy} onPress={()=>onDebug('refill')}/>
+   <MenuItem title="Clear cooldowns" icon="time-outline" disabled={gameBusy} onPress={()=>onDebug('cooldowns')}/>
+   <MenuItem title="Simulate first active quest completion" icon="checkmark-circle-outline" disabled={gameBusy} onPress={()=>onDebug('complete')}/>
+   <MenuItem title="Reset sandbox from adventure" icon="refresh-outline" subtitle="Replaces only the test save" disabled={gameBusy} onPress={onResetSandbox}/>
+  </Group>}
+ </>;
  else if(page==='advanced')body=<><Text style={styles.small}>Local inventory tools are for recovery and testing. Importing a SQLite database replaces the current {mode} save.</Text><SyncButton title="Import SQLite inventory" secondary disabled={sync.busy} onPress={onImport}/></>;
  return <Modal visible transparent animationType="none" onRequestClose={back} supportedOrientations={['portrait','landscape']}>
   <View style={styles.overlay}>
