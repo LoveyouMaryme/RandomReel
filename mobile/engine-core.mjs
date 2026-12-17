@@ -15,6 +15,14 @@ export const finalDecision = (state, url) => rejectionCount(state, url) >= 2;
 export const isRemoved = (state, url) => state.removed.some(value => value === url || (reelKey(url) && reelKey(value) === reelKey(url)));
 
 export const identity = url => reelKey(url) ? 'instagram:'+reelKey(url) : url;
+export const isFavorite = (state,url) => !!state.favorites?.[identity(url)];
+export function toggleFavorite(state,url) {
+  if (!state.reels.some(r=>identity(r.url)===identity(url))) throw Error('Unknown adventure');
+  state.favorites={...state.favorites};
+  const key=identity(url);
+  if(state.favorites[key]) delete state.favorites[key]; else state.favorites[key]=true;
+}
+export const selectionWeight = (state,url) => Math.max(.000001,.7 ** rejectionCount(state,url))*(isFavorite(state,url)?3:1);
 export function attemptsFor(state,url) {
   return state.history.filter(q=>identity(q.url)===identity(url)&&q.outcome!=='abandoned');
 }
@@ -71,7 +79,7 @@ export function draw(state, rng = Math.random) {
   if (!pool.length) throw Error('No eligible quests');
   let reel = pool.find(item => item.url === state.offer);
   if (!reel) {
-    const weights = pool.map(item => Math.max(.000001, .7 ** rejectionCount(state, item.url)));
+    const weights = pool.map(item => selectionWeight(state,item.url));
     let cursor = rng() * weights.reduce((sum, weight) => sum + weight, 0);
     reel = pool.find((item, index) => (cursor -= weights[index]) < 0) || pool[pool.length - 1];
   }
