@@ -1,6 +1,6 @@
 import {createHash,timingSafeEqual,randomUUID} from 'node:crypto';
 import {CumulativeExports} from './cumulative-exports.mjs';
-import {syncStatus,scheduledSync,settings} from './scheduled-sync.mjs';
+import {syncStatus,scheduledSync,settings,bulkStartupAllowed} from './scheduled-sync.mjs';
 import {summarizeInventory} from './collection-refresh.mjs';
 import {canonical,select} from './parser.mjs';
 import {Taxonomy} from './taxonomy.mjs';
@@ -68,7 +68,7 @@ export function createCollectionHandler({token,account,withStore,sourceFor,provi
  let job=null,busy=false;
  const send=(res,code,obj)=>{res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(obj));};
  async function body(req){let n=0,parts=[];for await(const c of req){n+=c.length;if(n>1024*1024)throw Error('Request too large');parts.push(c)}return JSON.parse(Buffer.concat(parts).toString()||'{}');}
- return async(req,res)=>{
+ return async(req,res,{bulkStartup=false}={})=>{
   if(!authorized(req.headers.authorization,token))return send(res,401,{error:'Invalid beta token'});
   if(!/^[A-Za-z0-9._]{1,30}$/.test(account||''))return send(res,503,{error:'Owner sync is not configured'});
   const username=account.toLowerCase();
@@ -102,12 +102,14 @@ export function createCollectionHandler({token,account,withStore,sourceFor,provi
     advance('configuration');
     const selections=input.collections||selectedCollections(store.db,username,JSON.parse(env.SIDEBLOOM_SYNC_COLLECTIONS_JSON||'[]'));
     const config=settings({...env,SIDEBLOOM_SYNC_ACCOUNT:username,SIDEBLOOM_SYNC_COLLECTIONS_JSON:JSON.stringify(selections)});
+    if(bulkStartup&&!bulkStartupAllowed(store.db,username,config))return {skipped:true};
     preferences(store.db);store.db.prepare('INSERT INTO collection_api_preferences VALUES (?,?) ON CONFLICT(account) DO UPDATE SET collections=excluded.collections').run(username,JSON.stringify(config.collections));
     advance('export');
     const source=sourceFor(username,getToken);
-    const summary=await scheduledSync({store,cloud,folder,head,source,config,providerFactory:providerFor,knownUrls:input.knownUrls,onStage:advance});
+    const summary=await scheduledSync({store,cloud,folder,head,source,config,providerFactory:providerFor,knownUrls:input.knownUrls,onStage:advance,bulkStartup,onProgress:progress=>{job={...job,diagnostics:{...report(),progress}};if(progress.attempted%10===0||progress.failed)console.log('SideBloom classification progress: '+JSON.stringify(progress));}});
     return {summary,...snapshotForMobile(store,username,config.collections)};
    });
+   if(result.skipped){job=null;console.log('SideBloom bulk startup already used or expired');return;}
    if(!completed.includes(stage))completed.push(stage);
    const issue=result.summary.status==='ready'?null:discovery?{stage:'export',code:'NO_COMPLETE_EXPORT',message:'No complete Saved export found. Check the export account and both Saved JSON files.'}:{stage:'classification',code:'CLASSIFICATION_NEEDS_REVIEW',message:'Some classifications failed or were interrupted. Review before retrying.'};
    job={id,status:result.summary.status==='ready'?'finished':'needs_attention',result,diagnostics:{stage:'finished',completed,issue}};
