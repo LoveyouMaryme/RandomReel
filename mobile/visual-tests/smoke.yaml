@@ -269,6 +269,10 @@ name: RandomReel visual smoke journey
 - tapOn:
     id: assessment-independence-independent
 - takeScreenshot: assessment-selected
+- scrollUntilVisible:
+    element:
+      id: assessment-back
+    direction: DOWN
 - tapOn:
     id: assessment-back
 - extendedWaitUntil:
@@ -283,6 +287,16 @@ name: RandomReel visual smoke journey
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: assessment-active-minutes
+    direction: DOWN
+- assertVisible:
+    id: assessment-active-minutes
+- scrollUntilVisible:
+    element:
+      id: assessment-continue
+    direction: DOWN
 - tapOn:
     id: assessment-continue
 - waitForAnimationToEnd:
@@ -310,7 +324,7 @@ name: RandomReel visual smoke journey
 - assertVisible:
     id: 'reward-refusal-wallet-(before|restoring|restored)'
 - extendedWaitUntil:
-    visible: "120 / 500 XP"
+    visible: "102 / 500 XP"
     timeout: 15000
 - extendedWaitUntil:
     visible:
@@ -320,6 +334,8 @@ name: RandomReel visual smoke journey
 # The approved shimmer intentionally loops until the card closes.
 # Wait for the completed fill state, not for all motion to cease.
 - takeScreenshot: reward-summary
+- assertNotVisible:
+    id: reward-xp-breakdown
 - extendedWaitUntil:
     visible:
       id: reward-continue
@@ -333,7 +349,7 @@ name: RandomReel visual smoke journey
     timeout: 15000
 - assertVisible: "HOBBY LEVEL UP"
 - assertVisible: "Manual"
-- assertVisible: "Level 3"
+- assertVisible: "Level 4"
 - assertNotVisible:
     id: reward-notification
 - waitForAnimationToEnd:
@@ -346,6 +362,17 @@ name: RandomReel visual smoke journey
     visible: "Back to journal"
     timeout: 15000
 - tapOn: "Back to journal"
+- scrollUntilVisible:
+    element:
+      id: 'journal-xp-.*'
+    direction: DOWN
+- tapOn:
+    id: 'journal-xp-.*'
+- scrollUntilVisible:
+    element:
+      id: "journal-xp-breakdown-.*"
+    direction: DOWN
+- takeScreenshot: journal-xp-breakdown
 - tapOn: "Play"
 - extendedWaitUntil:
     visible: "Active quests"

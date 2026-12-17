@@ -15,7 +15,7 @@ export function appendCloudReels(state,payload){
   const key='cloud:'+id;map[key]=label;return key;
  };
  for(const r of payload.reels||[]){
-  const key=reelKey(r.url);if(!key||!r.mission?.identity||!r.mission?.progression||!r.mission?.requirements)continue;
+  const key=reelKey(r.url);if(!key|| (next.removed||[]).some(url=>reelKey(url)===key)||!r.mission?.identity||!r.mission?.progression||!r.mission?.requirements)continue;
   const prior=known.get(key);if(prior?.mission)continue;
   const incoming=JSON.parse(JSON.stringify(r)),p=incoming.mission.progression,req=incoming.mission.requirements;
   if(Array.isArray(p.job_ids))p.job_ids=p.job_ids.map(id=>remap('job',id));

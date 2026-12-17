@@ -5,6 +5,8 @@ import {iconPalette} from './reward-core.mjs';
 import {memoryItems} from './memory-core.mjs';
 import {HOBBIES,journalTitle,journalHobby,journalSections,milestoneTitle,journalArchive,journalDays} from './journal-index-core.mjs';
 import FeedPreview from './journal-feed-preview';
+import XPBreakdown from './xp-breakdown';
+import {xpBreakdownRows, journalHighlight} from './xp-breakdown-core.mjs';
 import {JournalSprig} from './play-visual';
 const bg='#FAF7F2',paper='#FFFDF8',sage='#465744',ink='#193D2D',muted='#77796E',gold='#B49458',line='#E2DBCE';
 const row={flexDirection:'row',alignItems:'center',gap:7};
@@ -13,13 +15,16 @@ const small={fontSize:11,color:muted};
 function HobbyIcon({name,size=27,selected=false}){const p=name==='All'?['#EEE9DE',sage,'All','apps-outline']:iconPalette(name);return <View style={{width:size,height:size,borderRadius:size/2,backgroundColor:p[0],borderWidth:selected?2:0,borderColor:p[1],alignItems:'center',justifyContent:'center'}}><Ionicons name={p[3]} size={size*.53} color={p[1]}/></View>}
 function Entry({entry,gallery,Art,onOpen,reelForQuest,showTime}){
  const {q,time}=entry,hobby=journalHobby(q),count=memoryItems(q).length;
- return <Pressable testID={'journal-entry-'+q.id} accessibilityRole="button" accessibilityLabel={'Open '+journalTitle(q)} onPress={()=>{Keyboard.dismiss();onOpen(q.id)}} style={[card,{flex:1,minWidth:0}]}>
+ const [expanded,setExpanded]=useState(false),canExpand=xpBreakdownRows(q).length>0,highlight=journalHighlight(q);
+ return <View style={[card,{flex:1,minWidth:0}]}><Pressable testID={'journal-entry-'+q.id} accessibilityRole="button" accessibilityLabel={'Open '+journalTitle(q)} onPress={()=>{Keyboard.dismiss();onOpen(q.id)}} style={{gap:11,flex:1}}>
  {gallery&&showTime&&!!time&&<Text style={small}>{time}</Text>}
  <Text style={{fontSize:14,color:ink,fontWeight:'600',lineHeight:19}} numberOfLines={3}>{journalTitle(q)}</Text>
  <FeedPreview q={reelForQuest(q)} Art={Art} gallery={gallery}/>
- {gallery&&<View style={{flex:1}}/>}
- <View style={{...row,flexWrap:'wrap'}}><HobbyIcon name={hobby}/><Text style={{fontSize:12,color:gold,fontWeight:'600'}}>+{q.xp||0} XP</Text>{count>0&&<><View style={{flex:1}}/><Ionicons name="images-outline" size={13} color={muted}/><Text style={small}>{count} {count===1?'memory':'memories'}</Text></>}</View>
- </Pressable>;
+ {gallery&&<View style={{flex:1}}/>}</Pressable>
+ <View style={{...row,flexWrap:'wrap'}}><HobbyIcon name={hobby}/>{canExpand?<Pressable testID={'journal-xp-'+q.id} accessibilityRole="button" accessibilityLabel={'XP breakdown for '+journalTitle(q)} accessibilityState={{expanded}} onPress={()=>setExpanded(v=>!v)} style={{...row,minHeight:44,paddingHorizontal:7,borderRadius:16,backgroundColor:'#E0EBDD'}}><Text style={{fontSize:12,color:sage,fontWeight:'600'}}>+{q.xp||0} XP</Text><Ionicons name={expanded?'chevron-up':'chevron-down'} size={12} color={sage}/></Pressable>:<Text style={{fontSize:12,color:gold,fontWeight:'600'}}>+{q.xp||0} XP</Text>}{count>0&&<><View style={{flex:1}}/><Ionicons name="images-outline" size={13} color={muted}/><Text style={small}>{count} {count===1?'memory':'memories'}</Text></>}</View>
+ {highlight&&<View testID={'journal-highlight-'+q.id} style={{...row,alignItems:'flex-start'}}><Ionicons name={highlight.icon} size={16} color={gold}/><Text style={{flex:1,color:'#80682F',fontSize:12,lineHeight:17}}>{highlight.text}</Text></View>}
+ {expanded&&canExpand&&<XPBreakdown quest={q} attributes testID={'journal-xp-breakdown-'+q.id}/>}
+ </View>;
 }
 function Milestone({item}){const p=iconPalette(item.attribute);const label=item.kind==='player'?'LEVEL UP':item.kind==='hobby'?'HOBBY LEVEL UP':item.event==='level'?'JOB LEVEL UP':item.kind==='job'?'NEW JOB UNLOCKED':'NEW SKILL DISCOVERED';return <View style={{...card,backgroundColor:'#F3EACF',borderColor:'#E1D1A5',flexDirection:'row',alignItems:'center'}}><Ionicons name={item.icon||'sparkles-outline'} size={23} color={item.attribute?p[1]:gold}/><View style={{flex:1,gap:3}}><Text style={{fontSize:9,letterSpacing:.8,color:'#94783D'}}>{label}</Text><Text style={{fontSize:13,color:sage,fontWeight:'600'}}>{milestoneTitle(item)}</Text></View></View>}
 
@@ -30,7 +35,7 @@ function PeriodDivider({title,entries,open,onToggle,year=false,id}){
 }
 function DayFeed({day,gallery,Art,onOpen,reelForQuest}){
  const showTime=day.entries.length>1;
- return <View style={{gap:12}}>{gallery?<><View style={row}><Text style={{fontSize:13,fontWeight:'600',color:sage}}>{day.day?day.weekday+' '+day.day:'Date not recorded'}</Text><View style={{flex:1,height:1,backgroundColor:line}}/></View>{Array.from({length:Math.ceil(day.entries.length/2)},(_,i)=><View key={i} style={{flexDirection:'row',gap:12}}>{day.entries.slice(i*2,i*2+2).map(entry=><Entry key={entry.q.id} {...{entry,gallery,Art,onOpen,reelForQuest,showTime}}/>)}{day.entries.length===i*2+1&&<View style={{flex:1}}/>}</View>)}</>:day.entries.map((entry,i)=><View key={entry.q.id} style={{flexDirection:'row',gap:12}}><View style={{width:44,alignItems:'center',gap:4}}>{i===0&&<><Text style={{fontFamily:'serif',fontSize:24,color:sage}}>{day.day||'·'}</Text><Text style={{...small,textTransform:'uppercase'}}>{day.weekday||'N/A'}</Text></>}{showTime&&!!entry.time&&<Text style={{fontSize:11,color:muted,fontVariant:['tabular-nums']}}>{entry.time}</Text>}<View style={{width:8,height:8,borderRadius:4,backgroundColor:iconPalette(journalHobby(entry.q))[1]}}/><View style={{width:1,flex:1,backgroundColor:line,minHeight:16}}/></View><View style={{flex:1,minWidth:0,gap:10}}><Entry {...{entry,gallery,Art,onOpen,reelForQuest,showTime}}/>{entry.milestones.map((item,j)=><Milestone key={j} item={item}/>)}</View></View>)}</View>;
+ return <View style={{gap:12}}>{gallery?<><View style={row}><Text style={{fontSize:13,fontWeight:'600',color:sage}}>{day.day?day.weekday+' '+day.day:'Date not recorded'}</Text><View style={{flex:1,height:1,backgroundColor:line}}/></View>{Array.from({length:Math.ceil(day.entries.length/2)},(_,i)=><View key={i} style={{flexDirection:'row',gap:12}}>{day.entries.slice(i*2,i*2+2).map(entry=><Entry key={entry.q.id} {...{entry,gallery,Art,onOpen,reelForQuest,showTime}}/>)}{day.entries.length===i*2+1&&<View style={{flex:1}}/>}</View>)}</>:day.entries.map((entry,i)=><View key={entry.q.id} style={{flexDirection:'row',gap:12}}><View style={{width:44,alignItems:'center',gap:4}}>{i===0&&<><Text style={{fontFamily:'serif',fontSize:24,color:sage}}>{day.day||'·'}</Text><Text style={{...small,textTransform:'uppercase'}}>{day.weekday||'N/A'}</Text></>}{showTime&&!!entry.time&&<Text style={{fontSize:11,color:muted,fontVariant:['tabular-nums']}}>{entry.time}</Text>}<View style={{width:8,height:8,borderRadius:4,backgroundColor:iconPalette(journalHobby(entry.q))[1]}}/><View style={{width:1,flex:1,backgroundColor:line,minHeight:16}}/></View><View style={{flex:1,minWidth:0,gap:10}}><Entry {...{entry,gallery,Art,onOpen,reelForQuest,showTime}}/>{entry.milestones.filter(item=>{const h=journalHighlight(entry.q);return !h?.event||item.kind!==h.event.kind||String(item.id)!==String(h.event.id)||item.event!==h.event.event}).map((item,j)=><Milestone key={j} item={item}/>)}</View></View>)}</View>;
 }
 export default function JournalIndex({history,gallery,onView,hobby,onHobby,search,onSearch,contribution,contributionLabel,onClearContribution,onOpen,Art,reelForQuest}){
  const scroll=useRef(null),[filters,F]=useState(false),[overrides,O]=useState({});
