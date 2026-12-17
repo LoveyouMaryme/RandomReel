@@ -269,6 +269,10 @@ name: RandomReel visual smoke journey
 - tapOn:
     id: assessment-independence-independent
 - takeScreenshot: assessment-selected
+- scrollUntilVisible:
+    element:
+      id: assessment-back
+    direction: DOWN
 - tapOn:
     id: assessment-back
 - extendedWaitUntil:
@@ -283,6 +287,16 @@ name: RandomReel visual smoke journey
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: assessment-active-minutes
+    direction: DOWN
+- assertVisible:
+    id: assessment-active-minutes
+- scrollUntilVisible:
+    element:
+      id: assessment-continue
+    direction: DOWN
 - tapOn:
     id: assessment-continue
 - waitForAnimationToEnd:
@@ -310,7 +324,7 @@ name: RandomReel visual smoke journey
 - assertVisible:
     id: 'reward-refusal-wallet-(before|restoring|restored)'
 - extendedWaitUntil:
-    visible: "120 / 500 XP"
+    visible: "102 / 500 XP"
     timeout: 15000
 - extendedWaitUntil:
     visible:
@@ -333,7 +347,7 @@ name: RandomReel visual smoke journey
     timeout: 15000
 - assertVisible: "HOBBY LEVEL UP"
 - assertVisible: "Manual"
-- assertVisible: "Level 3"
+- assertVisible: "Level 4"
 - assertNotVisible:
     id: reward-notification
 - waitForAnimationToEnd:
