@@ -1,4 +1,12 @@
 import {inventory} from './parser.mjs';
+// Only fixed operation identifiers cross the diagnostics boundary; never log raw errors.
+export async function exportOperation(operation,fn){
+ try{return await fn()}catch(error){
+  if(error?.exportOperation)throw error;
+  const wrapped=new Error(typeof error?.message==='string'?error.message:'Export operation failed',{cause:error});
+  wrapped.exportOperation=operation;throw wrapped;
+ }
+}
 const names=['saved_posts.json','saved_collections.json'];
 const metaPattern=/^meta-\d{4}-[A-Za-z]{3}-\d{2}-\d{2}-\d{2}-\d{2}$/;
 const max=40*1024*1024;
@@ -28,11 +36,16 @@ export async function readSnapshot(source,snapshot){
  const docs=[],filesInfo=[];
  for(const name of names){
   const file=snapshot.files.find(f=>f.name===name);
-  const data=JSON.parse((await source.download(file)).toString('utf8'));
-  if(!Array.isArray(data))throw Error('Unexpected Saved JSON schema');
+  const kind=name==='saved_posts.json'?'posts':'collections';
+  const bytes=await exportOperation('download-'+kind,()=>source.download(file));
+  const data=await exportOperation('parse-'+kind,()=>{
+   let value;try{value=JSON.parse(bytes.toString('utf8'))}catch{throw Error('Invalid Saved JSON')}
+   if(!Array.isArray(value))throw Error('Unexpected Saved JSON schema');
+   return value;
+  });
   docs.push(data);filesInfo.push({name,records:data.length});
  }
- return {files:filesInfo,inventory:inventory(docs)};
+ return {files:filesInfo,inventory:await exportOperation('parse-inventory',()=>inventory(docs))};
 }
 export async function latestSnapshot(source,account){
  const files=await source.list(),snapshot=chooseSnapshot(files,source.folders,account);
