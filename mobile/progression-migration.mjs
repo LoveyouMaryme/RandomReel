@@ -16,7 +16,7 @@ export function migrateProgression(state) {
   next.mastery = {};
   // Keep old discoveries visible without inventing assessments.
   for (const id of Object.keys(next.legacyMastery)) {
-    next.mastery[id] = {tier: 'intermediate', attempts: 0, successes: 0, points: 0, legacyDiscovered: true};
+    next.mastery[id] = {attempts: 0, successes: 0, points: 0, legacyDiscovered: true};
   }
   const seen = new Set();
   for (const quest of next.history || []) {
