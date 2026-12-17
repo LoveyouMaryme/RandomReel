@@ -5,7 +5,7 @@ import {characterXP, characterLevel, hobbyLevel, jobLevel, levelBand, slotCapaci
 import {calculateReward, durationXP, explorationBonus, estimatedMinutes} from './adventure-reward-core.mjs';
 import {practiceSkill, masteryStage, experienceDifficulty} from './skill-mastery-core.mjs';
 import {migrateProgression} from './progression-migration.mjs';
-import {empty, draw, refuse, assign, abandon, finish, removeAdventure, restoreAdventure, eligible, recoverDiamond, occupied} from './engine-core.mjs';
+import {empty, draw, refuse, assign, abandon, finish, removeAdventure, restoreAdventure, returnToCasino, eligible, recoverDiamond, occupied} from './engine-core.mjs';
 import {appendCloudReels} from './collection-sync-core.mjs';
 import {xpSegments, rewardProgress} from './reward-core.mjs';
 
@@ -177,12 +177,12 @@ test('casino excludes completed identities, including historical aliases and rei
   const state=empty(), done=reel('done'), partial=reel('partial'), failed=reel('failed'), fresh=reel('fresh');
   state.reels=[done,partial,failed,fresh,{...fresh,url:'https://instagram.com/reels/fresh/?igsh=x'}];
   state.history=[{url:'https://instagram.com/reels/done/?igsh=x',outcome:'success'},{url:partial.url,outcome:'partial'},{url:failed.url,outcome:'failed'}];
-  assert.deepEqual(eligible(state).map(r=>r.url),[failed.url,fresh.url]);
+  assert.deepEqual(eligible(state).map(r=>r.url),[fresh.url]);
   assert.throws(()=>assign(state,done),/unavailable/);
   state.reels=state.reels.filter(r=>r!==done);
   const synced=appendCloudReels(state,{reels:[done]}).state;
   assert.ok(!eligible(synced).some(r=>r.url===done.url));
-  assert.deepEqual(eligible(JSON.parse(JSON.stringify(synced))).map(r=>r.url),[failed.url,fresh.url]);
+  assert.deepEqual(eligible(JSON.parse(JSON.stringify(synced))).map(r=>r.url),[fresh.url]);
   state.reels=[done,partial]; state.offer=done.url;
   assert.throws(()=>draw(state),/No eligible/);
 });
@@ -191,6 +191,8 @@ test('completion immediately removes mission but preserves journal and permits f
     const state=empty(), item=reel();state.reels=[item];assign(state,item);
     finish(state,state.active[0].id,'Memory',outcome,3,'independent',30,now);
     assert.equal(state.history.length,1);
-    assert.equal(eligible(state).length,outcome==='failed'?1:0);
+    assert.equal(eligible(state).length,0);
   }
 });
+
+test('intentional retry and partial retry preserve attempts',()=>{const s=empty(),r=reel();s.reels=[r];assign(s,r);finish(s,1,'Memory','failed',3,'independent',30,now);assert.equal(eligible(s).length,0);returnToCasino(s,r.url);assign(s,r);finish(s,2,'Memory','partial',3,'independent',30,now,true);assert.equal(eligible(s).length,1);assert.equal(s.history.length,2);assign(s,r);finish(s,3,'Memory','success',3,'independent',30,now);assert.equal(eligible(s).length,0);assert.equal(s.history.length,3);});

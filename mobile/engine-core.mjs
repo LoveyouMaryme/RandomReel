@@ -14,11 +14,18 @@ export const rejectionCount = (state, url) => state.refusals[url] || 0;
 export const finalDecision = (state, url) => rejectionCount(state, url) >= 2;
 export const isRemoved = (state, url) => state.removed.some(value => value === url || (reelKey(url) && reelKey(value) === reelKey(url)));
 
-const identity = url => reelKey(url) ? 'instagram:'+reelKey(url) : url;
+export const identity = url => reelKey(url) ? 'instagram:'+reelKey(url) : url;
+export function attemptsFor(state,url) {
+  return state.history.filter(q=>identity(q.url)===identity(url)&&q.outcome!=='abandoned');
+}
+export function returnToCasino(state,url) {
+  if (!state.reels.some(r=>identity(r.url)===identity(url)) || isRemoved(state,url) || state.active.some(q=>identity(q.url)===identity(url)) || !attemptsFor(state,url).length) throw Error('Adventure unavailable');
+  state.requeued={...state.requeued,[identity(url)]:true};
+}
 export function eligible(state) {
   const blocked = new Set([
     ...state.active.map(q=>q.url),
-    ...state.history.filter(q=>q.outcome==='success'||q.outcome==='partial').map(q=>q.url),
+    ...state.history.filter(q=>['success','partial','failed'].includes(q.outcome)&&!state.requeued?.[identity(q.url)]).map(q=>q.url),
     ...state.excluded,
     ...state.removed
   ].filter(Boolean).map(identity));
@@ -41,6 +48,8 @@ function requireSlot(state) {
 export function assign(state, reel) {
   requireSlot(state);
   if (!eligible(state).some(item => item.url === reel.url)) throw Error('Adventure unavailable');
+  if(state.requeued) delete state.requeued[identity(reel.url)];
+  reel.is_new=false;
   state.active.push({
     id: state.nextId++, url: reel.url, mission: reel.mission,
     thumbnail_url: reel.thumbnail_url || null, accepted_at: new Date().toISOString(),
@@ -60,6 +69,7 @@ export function draw(state, rng = Math.random) {
     let cursor = rng() * weights.reduce((sum, weight) => sum + weight, 0);
     reel = pool.find((item, index) => (cursor -= weights[index]) < 0) || pool[pool.length - 1];
   }
+  reel.is_new=false;
   if (state.balance === 0 && !finalDecision(state, reel.url)) assign(state, reel);
   else state.offer = reel.url;
 }
@@ -122,7 +132,7 @@ export function unlockWallet(state) {
   if (state.balance === cap) state.progress = 0;
 }
 
-export function finish(state, id, after, outcome, difficulty, independence, activeMinutes, now = Date.now()) {
+export function finish(state, id, after, outcome, difficulty, independence, activeMinutes, now = Date.now(), retry = false) {
   const quest = state.active.find(item => item.id === id);
   if (!quest || !validReflection(after)) throw Error('Complete all journal fields');
   const minutes = activeMinutes ?? quest.assessment?.activeMinutes;
@@ -146,6 +156,7 @@ export function finish(state, id, after, outcome, difficulty, independence, acti
     discoveries: rewardMilestones(prior, state, quest), journal_milestones: journalMilestones(prior, state),
     finished_at: new Date(now).toISOString()});
   state.active = state.active.filter(item => item.id !== id);
+  if(outcome==='partial'&&retry) returnToCasino(state,quest.url);
 }
 
 export const empty = () => ({

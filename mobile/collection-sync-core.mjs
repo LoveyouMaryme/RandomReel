@@ -21,6 +21,7 @@ export function appendCloudReels(state,payload){
   if(Array.isArray(p.job_ids))p.job_ids=p.job_ids.map(id=>remap('job',id));
   if(Array.isArray(p.skill_ids))p.skill_ids=p.skill_ids.map(id=>remap('skill',id));
   if(Array.isArray(req.prerequisite_skills))req.prerequisite_skills=req.prerequisite_skills.map(id=>remap('skill',id));
+  incoming.is_new=true;
   incoming.url=prior?.url||'https://www.instagram.com/reel/'+key+'/';
   if(prior)Object.assign(prior,incoming);else{next.reels.push(incoming);known.set(key,incoming);}
   added++;
