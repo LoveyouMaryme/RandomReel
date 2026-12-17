@@ -19,6 +19,13 @@ name: RandomReel visual smoke journey
     id: profile-friends-locked
 - takeScreenshot: profile-drawer
 - tapOn:
+    id: profile-edit-photo
+- assertVisible: "Take a photo"
+- assertVisible: "Choose from gallery"
+- takeScreenshot: profile-photo-settings
+- tapOn:
+    id: profile-back
+- tapOn:
     id: profile-settings
 - assertVisible:
     id: settings-instagram-imports
@@ -37,7 +44,9 @@ name: RandomReel visual smoke journey
     id: profile-back
 - tapOn:
     id: profile-close
-- assertVisible: "Your everyday adventure"
+- extendedWaitUntil:
+    visible: "Your everyday adventure"
+    timeout: 10000
 - tapOn: "Journal"
 - assertVisible: "Journal"
 - assertVisible: "100 XP earned"
@@ -138,6 +147,8 @@ name: RandomReel visual smoke journey
 - tapOn: "Back to journal"
 - tapOn: "Character"
 - assertVisible: "Your adventurer"
+- assertNotVisible: "Change profile picture"
+- assertNotVisible: "Enter sandbox"
 - takeScreenshot: character
 - tapOn:
     id: open-profile-menu
