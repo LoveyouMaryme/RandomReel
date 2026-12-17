@@ -1,3 +1,4 @@
+import {characterLevel, hobbyLevel, jobLevel, levelBand} from './progression-core.mjs';
 import {knownLabel,labelName,labelIcon} from './taxonomy-labels.mjs';
 export const ATTRIBUTE_PALETTE=Object.freeze({
  social:['#F1E0E5','#A36C80','Social','people-outline'],
@@ -7,16 +8,29 @@ export const ATTRIBUTE_PALETTE=Object.freeze({
  manual:['#E0EBDD','#46754A','Manual','hand-left-outline']
 });
 export const iconPalette=key=>ATTRIBUTE_PALETTE[key]||['#EAE2D8','#465744','Unknown','sparkles-outline'];
-export const rewardLevel=x=>1+Math.floor(Math.sqrt(Math.floor(Math.max(0,x)/100)));
-export function xpBand(x,l=rewardLevel(x)){const low=(l-1)**2*100,high=l*l*100;return {l,high,f:Math.max(0,Math.min(1,(x-low)/(high-low)))}}
-export function xpSegments(from,to){const result=[];let x=from;while(x<to){const l=rewardLevel(x),end=Math.min(to,l*l*100);result.push({from:x,to:end,l});x=end}return result.length?result:[{from,to,l:rewardLevel(from)}]}
+export const rewardLevel = characterLevel;
+export function xpBand(x, l = hobbyLevel(x)) {
+ const band = levelBand(x, 'hobby', l);
+ return {l, high: band.high, f: band.fraction};
+}
+export function xpSegments(from, to) {
+ const result = [];
+ let x = from;
+ while (x < to) {
+  const band = levelBand(x, 'hobby');
+  const end = band.capped ? to : Math.min(to, band.high);
+  result.push({from:x, to:end, l:band.level});
+  x = end;
+ }
+ return result.length ? result : [{from,to,l:hobbyLevel(from)}];
+}
 export function attributeRows(before,after){return Object.entries(after.attributes||{}).filter(([k,v])=>v>(before.attributes?.[k]||0)).map(([k,to])=>({key:k,from:before.attributes?.[k]||0,to}))}
-export function rewardMilestones(before,after,quest){const p=quest?.mission?.progression||{},rows=[];for(const [kind,group,ids] of [['job','jobs',p.job_ids],['skill','mastery',p.skill_ids]]){for(const id of new Set(ids||[])){const prior=before[group]?.[id],next=after[group]?.[id];if(!next||!knownLabel(after,kind,id))continue;const title=labelName(after,kind,id),base={kind,id:String(id),title,icon:labelIcon(title,kind),attribute:p.primary_attribute||null};if(prior===undefined)rows.push({...base,event:'discovery'});else if(kind==='job'&&rewardLevel(next)>rewardLevel(prior))rows.push({...base,event:'level',level:rewardLevel(next)});}}return rows}
+export function rewardMilestones(before,after,quest){const p=quest?.mission?.progression||{},rows=[];for(const [kind,group,ids] of [['job','jobs',p.job_ids],['skill','mastery',p.skill_ids]]){for(const id of new Set(ids||[])){const prior=before[group]?.[id],next=after[group]?.[id];if(!next||!knownLabel(after,kind,id))continue;const title=labelName(after,kind,id),base={kind,id:String(id),title,icon:labelIcon(title,kind),attribute:p.primary_attribute||null};if(prior===undefined)rows.push({...base,event:'discovery'});else if(kind==='job'&&jobLevel(next)>jobLevel(prior))rows.push({...base,event:'level',level:jobLevel(next)});}}return rows}
 export function recoveredRefusal(before){return before.progress===2&&before.balance<before.cap}
 
 // Hobby levels are attribute XP levels, not skill mastery. Compute from the
 // actual pre/post reward snapshots, separately from persisted discoveries.
-export function hobbyMilestones(before,after){return attributeRows(before,after).filter(row=>ATTRIBUTE_PALETTE[row.key]&&rewardLevel(row.to)>rewardLevel(row.from)).map(row=>{const p=iconPalette(row.key);return {kind:'hobby',id:row.key,title:p[2],icon:p[3],attribute:row.key,event:'level',level:rewardLevel(row.to)}})}
+export function hobbyMilestones(before,after){return attributeRows(before,after).filter(row=>ATTRIBUTE_PALETTE[row.key]&&hobbyLevel(row.to)>hobbyLevel(row.from)).map(row=>{const p=iconPalette(row.key);return {kind:'hobby',id:row.key,title:p[2],icon:p[3],attribute:row.key,event:'level',level:hobbyLevel(row.to)}})}
 export function notificationQueue(before,after,quest){return (quest?.discoveries??rewardMilestones(before,after,quest)).filter(item=>item.kind==='job'||item.kind==='skill')}
 
 // Keep major celebrations separate from lightweight discovery notifications.
@@ -24,11 +38,13 @@ export function rewardPresentation(before,after,quest){return {hobbies:hobbyMile
 
 // Level-local labels and two-tone reward bar share the same boundaries.
 // On rollover, only earned XP that belongs to the new level is shown.
-export function rewardProgress(from,value,l=rewardLevel(value)){
- const low=(l-1)**2*100,high=l*l*100,span=high-low;
- const total=Math.max(0,Math.min(span,value-low));
- const existing=Math.min(total,Math.max(0,Math.min(span,from-low)));
- return {current:total,required:span,existing:existing/span,earned:(total-existing)/span};
+export function rewardProgress(from, value, l = hobbyLevel(value)) {
+ const band = levelBand(value, 'hobby', l);
+ if (band.capped) return {current:band.low, required:band.low, existing:1, earned:0};
+ const span = band.high - band.low;
+ const total = Math.max(0, Math.min(span, value - band.low));
+ const existing = Math.min(total, Math.max(0, Math.min(span, from - band.low)));
+ return {current:total, required:span, existing:existing/span, earned:(total-existing)/span};
 }
 
 // Show the recovery wallet only for an actual three-adventure refill.
