@@ -356,10 +356,21 @@ name: RandomReel visual smoke journey
 
 # Regression: the reported Sandbox state has 2/3 active slots and 1 refusal.
 - tapOn: "Character"
+- assertNotVisible: "Enter sandbox"
+- tapOn:
+    id: open-profile-menu
+- tapOn:
+    id: profile-settings
 - scrollUntilVisible:
-    element: "Enter sandbox"
-    direction: UP
-- tapOn: "Enter sandbox"
+    element:
+      id: settings-sandbox
+    direction: DOWN
+- tapOn:
+    id: settings-sandbox
+- assertVisible: "Adventure mode is active"
+- takeScreenshot: sandbox-settings
+- tapOn:
+    id: sandbox-switch-mode
 - extendedWaitUntil:
     visible: "SANDBOX · TEST SAVE"
     timeout: 15000
