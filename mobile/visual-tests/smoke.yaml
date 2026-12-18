@@ -488,3 +488,70 @@ name: RandomReel visual smoke journey
     visible: "Active quests"
     timeout: 10000
 - assertNotVisible: "Abandon quest?"
+
+
+# Optional inventory feedback stays on dedicated, low-effort review pages.
+- tapOn: "Character"
+- tapOn:
+    id: open-inventory
+- extendedWaitUntil:
+    visible:
+      id: open-review-safety
+    timeout: 10000
+- tapOn:
+    id: open-review-safety
+- assertVisible: "Help us double-check"
+- assertVisible: "Try a paper collage"
+- takeScreenshot: inventory-safety-review
+- scrollUntilVisible:
+    element:
+      id: safety-suitable
+    direction: DOWN
+- tapOn:
+    id: safety-suitable
+- extendedWaitUntil:
+    visible:
+      id: review-done
+    timeout: 10000
+- tapOn:
+    id: review-done
+- extendedWaitUntil:
+    visible:
+      id: open-review-adventure
+    timeout: 10000
+- tapOn:
+    id: open-review-adventure
+- assertVisible: "Turn inspiration into action"
+- takeScreenshot: inventory-adventure-review
+- scrollUntilVisible:
+    element:
+      id: adventure-idea
+    direction: DOWN
+- tapOn:
+    id: adventure-idea
+- inputText: "Paint a studio wall"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: adventure-skills
+    direction: DOWN
+- tapOn:
+    id: adventure-skills
+- inputText: "Color mixing"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: adventure-idea-save
+    direction: DOWN
+- tapOn:
+    id: adventure-idea-save
+- extendedWaitUntil:
+    visible:
+      id: review-done
+    timeout: 10000
+- tapOn:
+    id: review-done
+- extendedWaitUntil:
+    visible:
+      id: open-review-safety
+    timeout: 10000

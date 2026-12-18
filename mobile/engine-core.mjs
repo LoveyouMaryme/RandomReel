@@ -6,6 +6,7 @@ import {characterLevel, slotCapacity, adventureCapacity, walletCapacity} from '.
 import {calculateReward, validDuration} from './adventure-reward-core.mjs';
 import {PROGRESSION_VERSION} from './progression-migration.mjs';
 import {reelKey} from './collection-sync-core.mjs';
+import {effectiveReel, hazardousReelKeys, personalSafety} from './adventure-review-core.mjs';
 
 export const level = characterLevel;
 export const capacity = slotCapacity;
@@ -35,9 +36,9 @@ export function casinoEligibility(state) {
   const active=new Set(state.active.map(q=>identity(q.url)));
   const retired=new Set(state.history.filter(q=>['success','partial','failed'].includes(q.outcome)&&!state.requeued?.[identity(q.url)]).map(q=>identity(q.url)));
   const excluded=new Set(state.excluded.map(identity)), removed=new Set(state.removed.map(identity));
-  const seen=new Set();
+  const seen=new Set(), hazardKeys=hazardousReelKeys(state);
   return state.reels.map(reel=>{
-    const key=identity(reel.url), mission=reel.mission;
+    const key=identity(reel.url), mission=effectiveReel(state,reel).mission;
     let reason;
     if(removed.has(key)) reason='Removed';
     else if(active.has(key)) reason='Active';
@@ -46,14 +47,14 @@ export function casinoEligibility(state) {
     else if(!mission?.identity?.kind) reason='Awaiting classification';
     else if(mission.identity.kind!=='actionable') reason='Not actionable';
     else if(typeof mission.identity.objective!=='string'||!mission.identity.objective.trim()) reason='Missing objective';
-    else if(mission.requirements?.safety!=='clear') reason='Safety not cleared';
+    else if(!personalSafety(state,reel,hazardKeys)) reason='Safety not cleared';
     else if(seen.has(key)) reason='Duplicate';
     else {reason='In casino';seen.add(key);}
     return {reel,reason};
   });
 }
 export function eligible(state) {
-  return casinoEligibility(state).filter(row=>row.reason==='In casino').map(row=>row.reel);
+  return casinoEligibility(state).filter(row=>row.reason==='In casino').map(row=>effectiveReel(state,row.reel));
 }
 export const occupied = state => state.active.length;
 function requireSlot(state) {
@@ -63,7 +64,9 @@ export function assign(state, reel) {
   requireSlot(state);
   if (!eligible(state).some(item => item.url === reel.url)) throw Error('Adventure unavailable');
   if(state.requeued) delete state.requeued[identity(reel.url)];
-  reel.is_new=false;
+  const stored=state.reels.find(item=>item.url===reel.url);
+  reel=effectiveReel(state,stored);
+  stored.is_new=false;
   state.active.push({
     id: state.nextId++, url: reel.url, mission: reel.mission,
     thumbnail_url: reel.thumbnail_url || null, accepted_at: new Date().toISOString(),
@@ -83,7 +86,7 @@ export function draw(state, rng = Math.random) {
     let cursor = rng() * weights.reduce((sum, weight) => sum + weight, 0);
     reel = pool.find((item, index) => (cursor -= weights[index]) < 0) || pool[pool.length - 1];
   }
-  reel.is_new=false;
+  state.reels.find(item=>item.url===reel.url).is_new=false;
   if (state.balance === 0 && !finalDecision(state, reel.url)) assign(state, reel);
   else state.offer = reel.url;
 }

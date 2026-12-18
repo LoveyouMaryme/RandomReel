@@ -49,7 +49,7 @@ export function useCollectionSync({state,token,onToken,onApply,onCatalog,onPrefe
      if(current.status==='running')continue;
      if(!current.result)throw Error(current.error||'Refresh failed');
      payload=current.result;
-     if(current.status==='needs_attention'&&action==='refresh')E('Some classifications need review.');
+     if(current.status==='needs_attention'&&action==='refresh')E('Some reels need attention. See sync details in settings.');
      break;
     }
     if(!payload){M('The server may still be processing. Check status instead of starting another sync.');return}
@@ -80,21 +80,25 @@ export function SyncButton({title,onPress,disabled=false,secondary=false,testID}
  return <Pressable testID={testID} accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={[styles.button,secondary&&styles.secondary,disabled&&{opacity:.45}]}><Text style={[styles.buttonText,secondary&&{color:ink}]}>{title}</Text></Pressable>
 }
 export function CollectionSyncCard({sync,onOpen}){
- const {connected,info,summary,selected,token,busy,disabled,error,message,diagnostics}=sync;
- const progress=diagnostics?.progress;
+ const {connected,info,summary,selected,token,busy,disabled,error,message}=sync;
  return <View style={styles.card}>
-  <View style={styles.row}><Ionicons name="cloud-download-outline" size={22} color={ink}/><Text style={styles.heading}>Instagram collections</Text></View>
-  <View style={styles.row}><View style={{width:7,height:7,borderRadius:4,backgroundColor:connected?'#679870':'#B9BDB1'}}/><Text style={styles.muted}>{connected?'Connected':token.trim()?'Connection not verified':'Not connected'}</Text></View>
+  <View style={styles.row}>
+   <Ionicons name="cloud-download-outline" size={22} color={ink}/>
+   <View style={{flex:1}}>
+    <Text style={styles.heading}>Instagram collections</Text>
+    <Text style={styles.muted}>{connected?'Connected':token.trim()?'Connection not verified':'Not connected'}{selected.length?' · '+selected.length+' '+(selected.length===1?'list':'lists'):''}</Text>
+   </View>
+   <Pressable accessibilityRole="button" accessibilityLabel="Manage Instagram collections" onPress={()=>onOpen('imports')} style={{padding:8}}><Text style={{color:ink,fontWeight:'600'}}>Manage ›</Text></Pressable>
+  </View>
+  {!!summary.queued&&<Text style={styles.muted}>{summary.queued} reels processing · Check back after the next daily sync.</Text>}
   {!!info.lastSuccessfulSync&&<Text style={styles.muted}>Last synced {new Date(info.lastSuccessfulSync).toLocaleString()}</Text>}
-  {summary.queued!=null&&<View><Text style={styles.big}>{summary.queued}</Text><Text style={styles.muted}>Reels awaiting classification</Text></View>}
-  {!!selected.length&&<Text numberOfLines={2} style={styles.muted}>{selected.length} selected {selected.length===1?'list':'lists'} · {selected.join(', ')}</Text>}
-  <SyncButton title={busy?'Synchronizing…':!token.trim()?'Connect Instagram':!selected.length?'Choose lists to sync':'Sync now'} disabled={disabled} onPress={()=>!token.trim()?onOpen('connection'):!selected.length?onOpen('lists'):sync.run('refresh')} testID="collection-sync-now"/>
-  {!!token.trim()&&<SyncButton title="Check sync status" secondary disabled={disabled} onPress={()=>sync.run('status')}/>}
+  <View style={styles.row}>
+   <View style={{flex:1}}><SyncButton title={busy?'Synchronizing…':!token.trim()?'Connect Instagram':!selected.length?'Choose lists':'Sync now'} disabled={disabled} onPress={()=>!token.trim()?onOpen('connection'):!selected.length?onOpen('lists'):sync.run('refresh')} testID="collection-sync-now"/></View>
+   {!!token.trim()&&<SyncButton title="Check status" secondary disabled={disabled} onPress={()=>sync.run('status')}/>}
+  </View>
   {busy&&<ActivityIndicator color={ink}/>}
   {!!message&&<Text accessibilityLiveRegion="polite" style={styles.muted}>{message}</Text>}
-  {!!progress&&<Text style={styles.muted}>{progress.completed} classified · {progress.attempted} attempts</Text>}
   {!!error&&<Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
-  <Pressable accessibilityRole="button" onPress={()=>onOpen('diagnostics')} style={{paddingVertical:7,alignItems:'center'}}><Text style={{color:ink,fontWeight:'600'}}>View sync details ›</Text></Pressable>
  </View>
 }
 export function CollectionConnection({sync}){
