@@ -168,6 +168,63 @@ name: RandomReel visual smoke journey
 - tapOn:
     id: profile-close
 - assertVisible: "Your adventurer"
+# Character redesign: the web has five matching icon axes and the discoveries
+# are separate hobby-grouped views, with no XP or attempt counts on their rows.
+- assertVisible:
+    id: radar-icon-social
+- assertVisible:
+    id: radar-icon-physical
+- assertVisible:
+    id: radar-icon-creative
+- assertVisible:
+    id: radar-icon-intellectual
+- assertVisible:
+    id: radar-icon-manual
+- scrollUntilVisible:
+    element:
+      id: character-open-jobs
+    direction: DOWN
+- tapOn:
+    id: character-open-jobs
+- extendedWaitUntil:
+    visible:
+      id: character-job-2
+    timeout: 10000
+- assertVisible: "Artist, Level 2"
+- assertVisible:
+    id: character-job-group-creative
+- assertNotVisible: ".* XP"
+- takeScreenshot: character-jobs
+- tapOn:
+    id: character-back
+- scrollUntilVisible:
+    element:
+      id: character-open-skills
+    direction: DOWN
+- tapOn:
+    id: character-open-skills
+- extendedWaitUntil:
+    visible:
+      id: character-skill-22
+    timeout: 10000
+- assertVisible: "Watercolor painting"
+- assertVisible:
+    id: character-skill-group-creative
+- assertNotVisible: ".* attempts"
+- takeScreenshot: character-skills
+- tapOn:
+    id: character-back
+- scrollUntilVisible:
+    element:
+      id: character-attribute-creative
+    direction: UP
+- tapOn:
+    id: character-attribute-creative
+- assertVisible: "Recent adventures"
+- assertVisible: "View journal contributions"
+- takeScreenshot: character-attribute-detail
+- tapOn:
+    id: character-back
 - tapOn: "Play"
 - scrollUntilVisible:
     element: "Ready to start"
