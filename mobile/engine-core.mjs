@@ -1,3 +1,4 @@
+import {customMission,isCustomAdventure} from './initiative-core.mjs';
 import {awardTreasureXP,newTreasure} from './treasure-core.mjs';
 import {masteryStage as independenceStage} from './skill-mastery-core.mjs';
 import {rewardMilestones} from './reward-core.mjs';
@@ -61,7 +62,7 @@ export const occupied = state => state.active.length;
 function requireSlot(state) {
   if (occupied(state) >= adventureCapacity(state)) throw Error('All slots occupied');
 }
-export function assign(state, reel) {
+function startReel(state, reel, origin) {
   requireSlot(state);
   if (!eligible(state).some(item => item.url === reel.url)) throw Error('Adventure unavailable');
   if(state.requeued) delete state.requeued[identity(reel.url)];
@@ -71,10 +72,27 @@ export function assign(state, reel) {
   state.active.push({
     id: state.nextId++, url: reel.url, mission: reel.mission,
     thumbnail_url: reel.thumbnail_url || null, accepted_at: new Date().toISOString(),
-    origin: 'roulette', final_commitment: finalDecision(state, reel.url)
+    origin, final_commitment: finalDecision(state, reel.url)
   });
   state.offer = null;
   state.excluded = [];
+}
+
+export function assign(state,reel){return startReel(state,reel,'roulette');}
+function requireManualStart(state){
+  requireSlot(state);
+  if(state.offer)throw Error('Resolve the current roulette offer before choosing your own adventure');
+}
+export function chooseManualAdventure(state,url){
+  requireManualStart(state);
+  const reel=eligible(state).find(r=>identity(r.url)===identity(url));
+  if(!reel)throw Error('Adventure unavailable');
+  startReel(state,reel,'manual_reel');
+}
+export function createCustomAdventure(state,input){
+  requireManualStart(state);
+  const mission=customMission(input),id=state.nextId++;
+  state.active.push({id,url:'sidebloom://adventure/'+id,mission,origin:'self_created',accepted_at:new Date().toISOString(),final_commitment:false});
 }
 
 export function draw(state, rng = Math.random) {
@@ -176,7 +194,7 @@ export function finish(state, id, after, outcome, difficulty, independence, acti
     discoveries: rewardMilestones(prior, state, quest), journal_milestones: journalMilestones(prior, state),
     finished_at: new Date(now).toISOString()});
   state.active = state.active.filter(item => item.id !== id);
-  if(outcome==='partial'&&retry) returnToCasino(state,quest.url);
+  if(outcome==='partial'&&retry&&!isCustomAdventure(quest)) returnToCasino(state,quest.url);
 }
 
 export const empty = () => ({
