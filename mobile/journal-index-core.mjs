@@ -21,10 +21,14 @@ export function milestoneTitle(m){
   if(m.kind==='hobby')return (HOBBIES.find(([k])=>k===m.attribute)?.[1]||m.title)+' reached Level '+m.level+'!';
   return m.event==='level'?m.title+' · Level '+m.level:m.title;
 }
-export function journalSections(history,{hobby='All',search='',contribution=null}={}){
+export function setJournalHidden(quest,hidden){
+  if(!quest||quest.outcome==='abandoned')throw Error('Missing journal adventure');
+  if(hidden)quest.journalHidden=true;else delete quest.journalHidden;
+}
+export function journalSections(history,{hobby='All',search='',contribution=null,hidden=false}={}){
   const query=search.trim().toLocaleLowerCase(),groups=new Map();
   const date=q=>{const value=q.finished_at;if(!value)return NaN;if(typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value))return Date.parse(value+'T00:00:00');return Date.parse(value)};
-  const entries=history.map((q,i)=>({q,i,ts:date(q)})).filter(({q})=>q.outcome!=='abandoned'&&(hobby==='All'||journalHobby(q)===hobby)&&(!contribution||Number(q.gains?.[contribution.group]?.[contribution.key])>0)&&journalTitle(q).toLocaleLowerCase().includes(query)).sort((a,b)=>(Number.isFinite(b.ts)?b.ts:-Infinity)-(Number.isFinite(a.ts)?a.ts:-Infinity)||b.i-a.i);
+  const entries=history.map((q,i)=>({q,i,ts:date(q)})).filter(({q})=>q.outcome!=='abandoned'&&!!q.journalHidden===hidden&&(hobby==='All'||journalHobby(q)===hobby)&&(!contribution||Number(q.gains?.[contribution.group]?.[contribution.key])>0)&&journalTitle(q).toLocaleLowerCase().includes(query)).sort((a,b)=>(Number.isFinite(b.ts)?b.ts:-Infinity)-(Number.isFinite(a.ts)?a.ts:-Infinity)||b.i-a.i);
   for(const {q,ts} of entries){
     const d=Number.isFinite(ts)?new Date(ts):null;
     const key=d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'):'undated';

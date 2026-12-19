@@ -19,7 +19,7 @@ function MenuItem({title,icon,subtitle,onPress,coming=false,disabled=false,testI
  </Pressable>
 }
 function Group({title,children}){return <View style={{gap:8,marginBottom:18}}><Text style={styles.group}>{title}</Text><View style={styles.groupCard}>{children}</View></View>}
-export default function ProfileDrawer({route,onNavigate,onBack,onClose,photo,onPhoto,onRemovePhoto,sync,mode,feedback,vibrate,onFeedback,onVibrate,onImport,onRestoreNames,onSwitchMode,onDebug,onResetSandbox,gameBusy}){
+export default function ProfileDrawer({route,onNavigate,onBack,onClose,photo,onPhoto,onRemovePhoto,sync,mode,feedback,vibrate,onFeedback,onVibrate,onImport,onRestoreNames,onResetProgress,onSwitchMode,onDebug,onResetSandbox,gameBusy}){
  const page=route[route.length-1]||'profile',width=Math.min(useWindowDimensions().width*.90,430);
  const anim=useRef(new Animated.Value(0)).current,closing=useRef(false),reduceMotion=useRef(false),closeTimer=useRef(null);
  useEffect(()=>{
@@ -54,6 +54,7 @@ export default function ProfileDrawer({route,onNavigate,onBack,onClose,photo,onP
  </>;
  else if(page==='imports')body=<>
   <View style={styles.status}><View style={styles.row}><View style={{width:7,height:7,borderRadius:4,backgroundColor:sync.connected?'#679870':'#B9BDB1'}}/><Text style={styles.itemTitle}>{sync.connected?'Connected to Google Drive':'Connection not verified'}</Text></View><Text style={styles.small}>{sync.info.lastSuccessfulSync?'Last synced '+new Date(sync.info.lastSuccessfulSync).toLocaleString():'Not yet synchronized'}</Text></View>
+  <View style={{flexDirection:'row',alignItems:'center',gap:8}}><View style={{flex:1}}><SyncButton title={sync.busy?'Synchronizing…':'Sync now'} testID="settings-sync-now" disabled={sync.disabled||!sync.token.trim()||!sync.selected.length} onPress={()=>sync.run('refresh')}/></View><SyncButton title="Check status" secondary disabled={sync.disabled||!sync.token.trim()} onPress={()=>sync.run('status')}/></View>
   <Group title="Connection">{item('Google Drive','cloud-outline','connection',sync.connected?'Connected':'Check connection')}{item('Beta access','key-outline','token',sync.token.trim()?'Private token entered':'Enter private token')}</Group>
   <Group title="Sync preferences">{item('Lists to sync','checkbox-outline','lists',sync.selected.length+' collections selected',{testID:'settings-lists-to-sync'})}{item('Visible collections','eye-outline','visible','Showing '+sync.visible.length+' of '+sync.collections.length,{testID:'settings-visible-collections'})}<MenuItem title="Update collection list" icon="refresh-outline" subtitle="Discover new Instagram lists" disabled={sync.disabled||!sync.token.trim()} onPress={()=>sync.run('discover')}/>{item('Nightly sync','time-outline',null,'10 PM · Montréal',{coming:true})}</Group>
   <Group title="Classification">{item('AI imports','sparkles-outline','ai',sync.summary.queued==null?'Classification allowance':sync.summary.queued+' queued')}{item('Sync report','pulse-outline','diagnostics','Latest synchronization details')}</Group>
@@ -75,7 +76,7 @@ export default function ProfileDrawer({route,onNavigate,onBack,onClose,photo,onP
    <MenuItem title="Reset sandbox from adventure" icon="refresh-outline" subtitle="Replaces only the test save" disabled={gameBusy} onPress={onResetSandbox}/>
   </Group>}
  </>;
- else if(page==='advanced')body=<><Text style={styles.small}>Local inventory tools are for recovery and testing. Importing a SQLite database replaces the current {mode} save.</Text><SyncButton title="Import SQLite inventory" secondary disabled={gameBusy||sync.busy} onPress={onImport}/><Group title="Name recovery"><MenuItem title="Restore skill and job names" icon="refresh-outline" subtitle="Recover names from an inventory database without replacing your progress" testID="settings-restore-names" disabled={gameBusy||sync.busy} onPress={onRestoreNames}/></Group></>;
+ else if(page==='advanced')body=<><Text style={styles.small}>Local inventory tools are for recovery and testing. Importing a SQLite database replaces the current {mode} save.</Text><SyncButton title="Import SQLite inventory" secondary disabled={gameBusy||sync.busy} onPress={onImport}/><Group title="Name recovery"><MenuItem title="Restore skill and job names" icon="refresh-outline" subtitle="Recover names from an inventory database without replacing your progress" testID="settings-restore-names" disabled={gameBusy||sync.busy} onPress={onRestoreNames}/></Group><Group title="Progress"><MenuItem title="Reset progress" icon="refresh-circle-outline" subtitle="Start over while keeping imported reels and your connection" testID="settings-reset-progress" disabled={gameBusy||sync.busy} onPress={onResetProgress}/></Group></>;
  return <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={back} supportedOrientations={['portrait','landscape']}>
   <SafeAreaProvider style={{flex:1}}>
   <View style={styles.overlay}>
