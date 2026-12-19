@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {xpBand,xpSegments,attributeRows,rewardMilestones,iconPalette,hobbyMilestones,notificationQueue,rewardPresentation,rewardProgress,refusalWallet,REFUSAL_ANIMATION} from './reward-core.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {xpBand,xpSegments,attributeRows,rewardMilestones,iconPalette,hobbyMilestones,notificationQueue,rewardPresentation,rewardProgress,recordedExplorationBonus,refusalWallet,REFUSAL_ANIMATION} from './reward-core.mjs';
 test('XP boundaries and compact attribute rows',()=>{assert.deepEqual(xpSegments(2430,2520),[{from:2430,to:2500,l:5},{from:2500,to:2520,l:6}]);assert.equal(xpBand(2500,5).f,1);assert.equal(xpBand(2500).f,0);assert.deepEqual(attributeRows({attributes:{manual:10}},{attributes:{manual:50},jobs:{1:80}}),[{key:'manual',from:10,to:50}])});
 test('real job level and skill discovery; no fictitious skill level',()=>{const quest={mission:{progression:{primary_attribute:'manual',job_ids:[1],skill_ids:[2,3]}}};const before={jobs:{1:40},mastery:{3:{attempts:2,evidence:1}}};const after={jobs:{1:150},mastery:{2:{attempts:1,evidence:.5},3:{attempts:3,evidence:2}},taxonomy:{job:{1:'Baker'},skill:{2:'Dough kneading',3:'Sewing'}}};const events=rewardMilestones(before,after,quest);assert.deepEqual(events.map(e=>[e.kind,e.event,e.level]),[['job','level',2],['skill','discovery',undefined]]);assert.equal(events[0].attribute,'manual');assert.equal(iconPalette('manual')[0],'#E0EBDD')});
 
@@ -26,3 +26,11 @@ test('refusal wallet shows actual recovery with empty then bright recovered diam
 });
 
 test('refusal shimmer is staggered and uses the approved recovery timings',()=>{assert.equal(REFUSAL_ANIMATION.fillMs,480);assert.equal(REFUSAL_ANIMATION.bounceUpMs+REFUSAL_ANIMATION.bounceDownMs,850);assert.equal(REFUSAL_ANIMATION.shimmerMs,2400);assert.deepEqual(REFUSAL_ANIMATION.starDelays,[0,350,700])});
+
+test('reward summary reports only recorded positive exploration XP',()=>{
+ assert.equal(recordedExplorationBonus({reward_breakdown:{exploration:10}}),10);
+ assert.equal(recordedExplorationBonus({reward_breakdown:{exploration:0}}),0);
+ assert.equal(recordedExplorationBonus({reward_breakdown:{exploration:-10}}),0);
+ assert.equal(recordedExplorationBonus({reward_breakdown:{exploration:'10'}}),0);
+ assert.equal(recordedExplorationBonus({xp:100}),0);
+});
