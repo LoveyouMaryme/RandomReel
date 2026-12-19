@@ -22,7 +22,7 @@ export function TreasureFeature({state,onOpen,disabled}){
  const status=treasureStatus(state);
  return <Pressable testID="character-treasure" accessibilityRole="button" accessibilityLabel="Open treasure rewards" disabled={disabled} onPress={onOpen} style={[styles.card,styles.row,{gap:12}]}>
   <GiftArt gift={status.featured} size={56}/>
-  <View style={{flex:1,minWidth:0,gap:5}}><View style={styles.between}><Text numberOfLines={1} style={{...styles.label,flex:1}}>{status.featured?.title||'Your treasure'}</Text><Ionicons name="chevron-forward" color={C.sage} size={16}/></View><TreasureProgress status={status}/></View>
+  <View style={{flex:1,minWidth:0,gap:5}}><View style={styles.between}><Text numberOfLines={1} style={{...styles.label,flex:1}}>{status.featured?.title||'Your next reward'}</Text><Ionicons name="chevron-forward" color={C.sage} size={16}/></View><TreasureProgress status={status}/></View>
  </Pressable>;
 }
 function Btn({title,onPress,disabled,testID,secondary=false}){

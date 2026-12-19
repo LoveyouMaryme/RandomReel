@@ -193,7 +193,6 @@ export default function CharacterPage({state,onInventory,onJournal,onOpenQuest,o
     {overview?<>
       <Text accessibilityRole="header" testID="character-heading" style={styles.pageTitle}>Character</Text>
       <Profile state={state} title={title} hasTitles={titleOptions.length>0} onChooseTitle={()=>setPage('title')} onInventory={onInventory} disabled={disabled}/>
-      <TreasureFeature state={state} onOpen={onTreasure} disabled={disabled}/>
       <View style={[styles.section,styles.attributeSection]}>
         <AttributeRadar attributes={state.attributes}/>
         <Heading title="Your attributes" Info={Info} infoTopic="Attributes"/>
@@ -205,6 +204,10 @@ export default function CharacterPage({state,onInventory,onJournal,onOpenQuest,o
           <DiscoveryShortcut kind="job" count={discoveryCount(jobs)} onOpen={()=>setPage('jobs')} disabled={disabled}/>
           <DiscoveryShortcut kind="skill" count={discoveryCount(skills)} onOpen={()=>setPage('skills')} disabled={disabled}/>
         </View>
+      </View>
+      <View style={styles.section}>
+        <Heading title="Your treasures"/>
+        <TreasureFeature state={state} onOpen={onTreasure} disabled={disabled}/>
       </View>
     </>:<>
       <Pressable testID="character-back" accessibilityRole="button" accessibilityLabel="Back to character" onPress={()=>setPage('overview')} style={styles.back}><Ionicons name="arrow-back" color={C.sage} size={23}/><Text style={styles.buttonText}>Character</Text></Pressable>

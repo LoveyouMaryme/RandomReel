@@ -283,6 +283,12 @@ name: RandomReel visual smoke journey
 - takeScreenshot: character-attribute-detail
 - tapOn:
     id: character-back
+- scrollUntilVisible:
+    element:
+      id: character-treasure
+    direction: DOWN
+- assertVisible: "Your treasures"
+- takeScreenshot: character-treasure
 - tapOn: "Play"
 - scrollUntilVisible:
     element: "Ready to start"
