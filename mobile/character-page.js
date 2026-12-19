@@ -1,3 +1,4 @@
+import {TreasureFeature} from './treasure-page';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {BackHandler,Image,Platform,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
@@ -170,7 +171,7 @@ function AttributeDetail({state,hobby,onJournal,onOpenQuest,disabled}){
   </>;
 }
 
-export default function CharacterPage({state,onInventory,onJournal,onOpenQuest,onEquipTitle,disabled,Info}){
+export default function CharacterPage({state,onInventory,onJournal,onOpenQuest,onEquipTitle,onTreasure,disabled,Info}){
   const [page,setPage]=useState('overview');
   const overview=page==='overview',attribute=CHARACTER_HOBBIES.find(hobby=>hobby.key===page);
   const jobs=useMemo(()=>discoveryGroups(state,'job'),[state]);
@@ -192,6 +193,7 @@ export default function CharacterPage({state,onInventory,onJournal,onOpenQuest,o
     {overview?<>
       <Text accessibilityRole="header" testID="character-heading" style={styles.pageTitle}>Character</Text>
       <Profile state={state} title={title} hasTitles={titleOptions.length>0} onChooseTitle={()=>setPage('title')} onInventory={onInventory} disabled={disabled}/>
+      <TreasureFeature state={state} onOpen={onTreasure} disabled={disabled}/>
       <View style={[styles.section,styles.attributeSection]}>
         <AttributeRadar attributes={state.attributes}/>
         <Heading title="Your attributes" Info={Info} infoTopic="Attributes"/>

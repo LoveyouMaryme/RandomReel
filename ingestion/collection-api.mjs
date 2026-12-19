@@ -3,6 +3,7 @@ import {CumulativeExports} from './cumulative-exports.mjs';
 import {syncStatus,scheduledSync,settings,bulkStartupAllowed} from './scheduled-sync.mjs';
 import {summarizeInventory} from './collection-refresh.mjs';
 import {canonical,select} from './parser.mjs';
+import {giftRows} from './gift-collection.mjs';
 import {Taxonomy} from './taxonomy.mjs';
 const digest=s=>createHash('sha256').update(s).digest();
 export function authorized(header,token){return typeof token==='string'&&token.length>=24&&typeof header==='string'&&header.startsWith('Bearer ')&&timingSafeEqual(digest(header.slice(7)),digest(token));}
@@ -78,6 +79,17 @@ export function createCollectionHandler({token,account,withStore,sourceFor,provi
    busy=true;
    try{const result=await withStore(async({store})=>snapshotForMobile(store,username,selectedCollections(store.db,username,JSON.parse(env.SIDEBLOOM_SYNC_COLLECTIONS_JSON||'[]'))));return send(res,200,{status:'ready',...result});}
    catch(e){const issue=syncFailure('storage',e);console.error('SideBloom collection status failed: '+JSON.stringify({code:issue.code,...safeFailureDetails('storage',e)}));return send(res,503,{error:issue.message,diagnostics:{stage:'storage',completed:['authentication'],issue}});}finally{busy=false;}
+  }
+  if(req.method==='GET'&&req.url.startsWith('/v1/collection/gifts?')){
+   if(busy||blocked())return send(res,409,{error:'Synchronization in progress'});
+   const name=new URL(req.url,'http://localhost').searchParams.get('collection');
+   if(!name||name.length>500)return send(res,400,{error:'Choose a collection'});
+   busy=true;
+   try{
+    const gifts=await withStore(async({store})=>giftRows(new CumulativeExports(store.db).inventory(username),name));
+    return gifts===null?send(res,404,{error:'Collection unavailable. Refresh the collection list first.'}):send(res,200,{gifts});
+   }catch(e){console.error('Gift collection read failed: '+JSON.stringify(safeFailureDetails('storage',e)));return send(res,503,{error:'Gift collection unavailable'});}
+   finally{busy=false;}
   }
   const discovery=req.url==='/v1/collection/discover';
   if(req.method!=='POST'||(!discovery&&req.url!=='/v1/collection/refresh'))return send(res,404,{error:'Not found'});

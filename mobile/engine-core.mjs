@@ -1,3 +1,4 @@
+import {awardTreasureXP,newTreasure} from './treasure-core.mjs';
 import {masteryStage as independenceStage} from './skill-mastery-core.mjs';
 import {rewardMilestones} from './reward-core.mjs';
 import {journalMilestones} from './journal-index-core.mjs';
@@ -158,6 +159,7 @@ export function finish(state, id, after, outcome, difficulty, independence, acti
   const prior = {jobs: {...state.jobs}, mastery: {...state.mastery}, xp: state.xp, attributes: {...state.attributes}};
   const reward = calculateReward(quest.mission, {outcome, difficulty, independence, activeMinutes: minutes}, state, now);
   recoverDiamond(state);
+  awardTreasureXP(state,quest.id,reward.xp);
   state.xp += reward.xp;
   unlockWallet(state);
   state.mastery = reward.mastery;
@@ -180,5 +182,5 @@ export function finish(state, id, after, outcome, difficulty, independence, acti
 export const empty = () => ({
   progressionVersion: PROGRESSION_VERSION, reels: [], active: [], history: [], removed: [], excluded: [],
   offer: null, refusals: {}, balance: 3, cap: 3, progress: 0, xp: 0, attributes: {}, jobs: {},
-  mastery: {}, cooldowns: [], nextId: 1
+  mastery: {}, cooldowns: [], nextId: 1, treasure:newTreasure()
 });
