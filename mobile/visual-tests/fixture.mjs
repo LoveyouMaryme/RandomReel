@@ -3,7 +3,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {empty} from '../engine.js';
 import {rmSync} from 'node:fs';
 const file=process.argv[2];if(!file)throw Error('Provide a disposable fixture output path');
-const s=empty();delete s.progressionVersion;
+const s=empty();delete s.progressionVersion;delete s.treasure;
 function reel(id,name,attribute,job,skill){return {url:'https://example.invalid/reel/'+id,mission:{identity:{name,kind:'actionable',objective:'Complete the sample adventure'},requirements:{difficulty:2,safety:'clear',active_minutes:{minimum:15,maximum:30}},progression:{primary_attribute:attribute,secondary_attributes:[],job_ids:[job],skill_ids:[skill]}}}}
 const active=reel('bake','Bake cinnamon rolls','manual',1,11),completed=reel('paint','Paint a watercolor','creative',2,22),next=reel('crochet','Learn to crochet','manual',3,33);
 const uncertain=reel('safety','Try a paper collage','creative',2,22);

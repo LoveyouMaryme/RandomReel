@@ -3,7 +3,8 @@ name: RandomReel visual smoke journey
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Active quests"
+    visible:
+      id: roll-quest
     timeout: 30000
 - assertVisible: "SideBloom"
 - assertVisible: "Your everyday adventure"
@@ -237,7 +238,9 @@ name: RandomReel visual smoke journey
     id: radar-strongest-manual
 - assertNotVisible:
     id: radar-strongest-creative
-- assertVisible: "Your attributes"
+- scrollUntilVisible:
+    element: "Your attributes"
+    direction: DOWN
 - scrollUntilVisible:
     element:
       id: character-open-jobs
@@ -735,3 +738,136 @@ name: RandomReel visual smoke journey
     direction: DOWN
 - assertVisible: "Pottery class"
 - takeScreenshot: treasure-wishlist
+
+# Self-initiated adventures use the same completion/assessment pipeline.
+- tapOn: "Play"
+- scrollUntilVisible:
+    element:
+      id: choose-own-adventure
+    direction: DOWN
+- tapOn:
+    id: choose-own-adventure
+- tapOn:
+    id: initiative-custom
+- tapOn:
+    id: initiative-title
+- inputText: "Make a paper flower"
+- tapOn:
+    id: initiative-objective
+- inputText: "Fold a flower from paper"
+- hideKeyboard
+- tapOn:
+    id: initiative-hobby-manual
+- scrollUntilVisible:
+    element:
+      id: initiative-difficulty-1
+    direction: DOWN
+- tapOn:
+    id: initiative-difficulty-1
+- scrollUntilVisible:
+    element:
+      id: initiative-minutes
+    direction: DOWN
+- tapOn:
+    id: initiative-minutes
+- inputText: "5"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: initiative-safety
+    direction: DOWN
+- tapOn:
+    id: initiative-safety
+- tapOn:
+    id: initiative-start
+- assertVisible: "Make a paper flower"
+- assertVisible: "Your objective"
+- scrollUntilVisible:
+    element: "Confirm reflection"
+    direction: DOWN
+- tapOn: "Confirm reflection"
+- scrollUntilVisible:
+    element: "Quest complete"
+    direction: DOWN
+- tapOn: "Quest complete"
+- tapOn:
+    id: assessment-outcome-success
+- extendedWaitUntil:
+    visible: "Independence"
+    timeout: 10000
+- tapOn:
+    id: assessment-difficulty-1
+- tapOn:
+    id: assessment-independence-assisted
+- scrollUntilVisible:
+    element:
+      id: assessment-continue
+    direction: DOWN
+- tapOn:
+    id: assessment-continue
+- extendedWaitUntil:
+    visible: "How did your adventure go?"
+    timeout: 10000
+- tapOn:
+    id: quest-writing
+- inputText: "I made my first flower"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Confirm reflection"
+    direction: DOWN
+- tapOn: "Confirm reflection"
+- extendedWaitUntil:
+    visible:
+      id: reward-summary
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: reward-continue
+    timeout: 20000
+- tapOn:
+    id: reward-continue
+    retryTapIfNoChange: true
+# A first 50-XP paper flower also raises Manual to Level 2.
+- extendedWaitUntil:
+    visible:
+      id: reward-hobby-celebration
+    timeout: 15000
+- assertVisible: "Manual"
+- assertVisible: "Level 2"
+- tapOn:
+    id: reward-continue
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: reward-initiative-milestone
+    timeout: 15000
+- assertVisible: "First Steps"
+- takeScreenshot: initiative-first-steps
+- tapOn:
+    id: reward-continue
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Back to journal"
+    timeout: 15000
+- tapOn: "Character"
+- tapOn:
+    id: open-inventory
+- extendedWaitUntil:
+    visible:
+      id: inventory-initiative
+    timeout: 10000
+- assertVisible: "First Steps"
+- assertVisible: "1 adventure"
+- assertVisible: "Taking Root · 1/5"
+- takeScreenshot: inventory-initiative
+- tapOn: "Play"
+- scrollUntilVisible:
+    element:
+      id: choose-own-adventure
+    direction: DOWN
+- tapOn:
+    id: choose-own-adventure
+- tapOn:
+    id: initiative-reel-0
+- assertVisible: "Optional reflection"
+- assertVisible: "Play reel on Instagram"
