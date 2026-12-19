@@ -80,7 +80,7 @@ export function SyncButton({title,onPress,disabled=false,secondary=false,testID}
  return <Pressable testID={testID} accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={[styles.button,secondary&&styles.secondary,disabled&&{opacity:.45}]}><Text style={[styles.buttonText,secondary&&{color:ink}]}>{title}</Text></Pressable>
 }
 export function CollectionSyncCard({sync,onOpen}){
- const {connected,info,summary,selected,token,busy,disabled,error,message}=sync;
+ const {connected,info,summary,selected,token,busy,error,message}=sync;
  return <View style={styles.card}>
   <View style={styles.row}>
    <Ionicons name="cloud-download-outline" size={22} color={ink}/>
@@ -92,10 +92,6 @@ export function CollectionSyncCard({sync,onOpen}){
   </View>
   {!!summary.queued&&<Text style={styles.muted}>{summary.queued} reels processing · Check back after the next daily sync.</Text>}
   {!!info.lastSuccessfulSync&&<Text style={styles.muted}>Last synced {new Date(info.lastSuccessfulSync).toLocaleString()}</Text>}
-  <View style={styles.row}>
-   <View style={{flex:1}}><SyncButton title={busy?'Synchronizing…':!token.trim()?'Connect Instagram':!selected.length?'Choose lists':'Sync now'} disabled={disabled} onPress={()=>!token.trim()?onOpen('connection'):!selected.length?onOpen('lists'):sync.run('refresh')} testID="collection-sync-now"/></View>
-   {!!token.trim()&&<SyncButton title="Check status" secondary disabled={disabled} onPress={()=>sync.run('status')}/>}
-  </View>
   {busy&&<ActivityIndicator color={ink}/>}
   {!!message&&<Text accessibilityLiveRegion="polite" style={styles.muted}>{message}</Text>}
   {!!error&&<Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}

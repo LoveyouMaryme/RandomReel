@@ -131,7 +131,7 @@ export function equipJobTitle(state,id) {
 }
 
 export function recentAttributeAdventures(history,key,limit=3) {
-  return (history||[]).filter(quest=>quest.outcome!=='abandoned'&&number(quest.gains?.attributes?.[key])>0)
+  return (history||[]).filter(quest=>quest.outcome!=='abandoned'&&!quest.journalHidden&&number(quest.gains?.attributes?.[key])>0)
     .slice().sort((a,b)=>(Date.parse(b.finished_at)||0)-(Date.parse(a.finished_at)||0))
     .slice(0,limit);
 }

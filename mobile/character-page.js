@@ -192,7 +192,7 @@ export default function CharacterPage({state,onInventory,onJournal,onOpenQuest,o
     {overview?<>
       <Text accessibilityRole="header" testID="character-heading" style={styles.pageTitle}>Character</Text>
       <Profile state={state} title={title} hasTitles={titleOptions.length>0} onChooseTitle={()=>setPage('title')} onInventory={onInventory} disabled={disabled}/>
-      <View style={styles.section}>
+      <View style={[styles.section,styles.attributeSection]}>
         <AttributeRadar attributes={state.attributes}/>
         <Heading title="Your attributes" Info={Info} infoTopic="Attributes"/>
         <AttributeRows attributes={state.attributes} onOpen={setPage} disabled={disabled}/>
@@ -231,13 +231,14 @@ const styles=StyleSheet.create({
   inventoryButton:{width:44,height:44,borderRadius:13,backgroundColor:C.soft,alignItems:'center',justifyContent:'center'},
   heading:{fontFamily:'serif',fontSize:23,fontWeight:'600',color:C.ink},
   section:{gap:9},
-  radar:{alignSelf:'center',width:'100%',maxWidth:420,backgroundColor:C.white,borderColor:C.line,borderWidth:1,borderRadius:16},
+  attributeSection:{gap:14},
+  radar:{alignSelf:'center',width:'100%',maxWidth:420},
   radarPlot:{width:'100%',aspectRatio:340/265,position:'relative'},
   axisIcon:{position:'absolute',width:30,height:30,marginLeft:-15,marginTop:-15},
   crown:{position:'absolute',right:-8,top:-8},
   glyph:{borderRadius:10,alignItems:'center',justifyContent:'center',flexShrink:0},
   list:{backgroundColor:C.white,borderWidth:1,borderColor:C.line,borderRadius:16,paddingHorizontal:12,overflow:'hidden'},
-  attributeRow:{flexDirection:'row',alignItems:'center',gap:10,minHeight:50,paddingVertical:8},
+  attributeRow:{flexDirection:'row',alignItems:'center',gap:12,minHeight:60,paddingVertical:10},
   rowDivider:{borderTopWidth:StyleSheet.hairlineWidth,borderColor:C.line},
   attributeName:{fontSize:14,fontWeight:'600'},
   shortcuts:{flexDirection:'row',gap:10},

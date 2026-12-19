@@ -35,6 +35,8 @@ name: RandomReel visual smoke journey
 - assertVisible:
     id: settings-instagram-imports
 - takeScreenshot: profile-settings
+- assertNotVisible:
+    id: collection-sync-now
 - scrollUntilVisible:
     element:
       id: settings-advanced-tools
@@ -43,6 +45,8 @@ name: RandomReel visual smoke journey
     id: settings-advanced-tools
 - assertVisible:
     id: settings-restore-names
+- assertVisible:
+    id: settings-reset-progress
 - tapOn:
     id: profile-back
 - scrollUntilVisible:
@@ -52,7 +56,11 @@ name: RandomReel visual smoke journey
 - tapOn:
     id: settings-instagram-imports
 - assertVisible:
-    id: settings-lists-to-sync
+    id: settings-sync-now
+- scrollUntilVisible:
+    element:
+      id: settings-lists-to-sync
+    direction: DOWN
 - assertNotVisible:
     id: private-beta-token
 - takeScreenshot: instagram-settings
@@ -169,7 +177,27 @@ name: RandomReel visual smoke journey
 - scrollUntilVisible:
     element: "Back to journal"
     direction: UP
-- tapOn: "Back to journal"
+- tapOn:
+    id: journal-entry-actions
+- tapOn: "Hide from journal"
+- assertVisible: "100 XP earned"
+- scrollUntilVisible:
+    element: "No matching memories"
+    direction: DOWN
+- tapOn:
+    id: journal-filter-toggle
+- tapOn:
+    id: journal-hidden-filter
+- scrollUntilVisible:
+    element: "Open Paint a watercolor"
+    direction: DOWN
+- tapOn: "Open Paint a watercolor"
+- tapOn:
+    id: journal-entry-actions
+- tapOn: "Restore to journal"
+- scrollUntilVisible:
+    element: "Open Paint a watercolor"
+    direction: DOWN
 - tapOn: "Character"
 - assertVisible:
     id: character-heading
@@ -468,8 +496,9 @@ name: RandomReel visual smoke journey
     element:
       id: roll-quest
     direction: UP
-- tapOn:
+- doubleTapOn:
     id: roll-quest
+    delay: 180
 - extendedWaitUntil:
     visible: "Let's do it now!"
     timeout: 25000
@@ -639,6 +668,36 @@ name: RandomReel visual smoke journey
     timeout: 10000
 - tapOn:
     id: review-done
+- extendedWaitUntil:
+    visible:
+      id: open-review-safety
+    timeout: 10000
+
+# Reset is tested only on the synthetic Sandbox; inventory remains intact.
+- tapOn:
+    id: open-profile-menu
+- tapOn:
+    id: profile-settings
+- scrollUntilVisible:
+    element:
+      id: settings-advanced-tools
+    direction: DOWN
+- tapOn:
+    id: settings-advanced-tools
+- tapOn:
+    id: settings-reset-progress
+- assertVisible: "Reset your progress?"
+- tapOn: "Cancel"
+- tapOn:
+    id: settings-reset-progress
+- tapOn: "Reset progress"
+- extendedWaitUntil:
+    visible: "SANDBOX · TEST SAVE"
+    timeout: 15000
+- tapOn: "Character"
+- assertVisible: "Level 1"
+- tapOn:
+    id: open-inventory
 - extendedWaitUntil:
     visible:
       id: open-review-safety
