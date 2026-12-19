@@ -10,6 +10,12 @@ name: RandomReel visual smoke journey
 - assertVisible: "Your everyday adventure"
 - assertVisible:
     id: roll-quest
+- assertVisible:
+    id: diamond-wallet
+- assertVisible:
+    id: open-treasure
+- assertNotVisible: "Mute sound"
+- assertNotVisible: "Enable sound"
 - takeScreenshot: play
 # Profile is globally available; settings are anchored below locked future features.
 - tapOn:
@@ -84,6 +90,12 @@ name: RandomReel visual smoke journey
 - tapOn: "Journal"
 - assertVisible: "Journal"
 - assertVisible: "100 XP earned"
+- assertVisible:
+    id: diamond-wallet
+- assertVisible:
+    id: open-treasure
+- assertNotVisible: "Mute sound"
+- assertNotVisible: "Enable sound"
 - takeScreenshot: journal-list
 - assertNotVisible:
     id: journal-hobby-manual
@@ -213,6 +225,12 @@ name: RandomReel visual smoke journey
 - extendedWaitUntil:
     visible: "Change job title, Artist"
     timeout: 10000
+- assertVisible:
+    id: diamond-wallet
+- assertVisible:
+    id: open-treasure
+- assertNotVisible: "Mute sound"
+- assertNotVisible: "Enable sound"
 - takeScreenshot: character
 - tapOn:
     id: open-profile-menu
