@@ -12,6 +12,11 @@ async function request(token,path,options={}){
   const data=await res.json();if(!res.ok){const e=Error(data.error||'Refresh unavailable');e.status=res.status;throw e;}return data;
  }finally{clearTimeout(timer)}
 }
+// Separate read-only metadata import: no classification or adventure sync.
+export async function fetchGiftCollection(token,collection){
+ const result=await request(token.trim(),'/gifts?collection='+encodeURIComponent(collection));
+ return result.gifts||[];
+}
 const toggle=(items,name)=>items.includes(name)?items.filter(x=>x!==name):[...items,name];
 export function useCollectionSync({state,token,onToken,onApply,onCatalog,onPreference,disabled,onBusy,canStart}){
  const [busy,B]=useState(false),[error,E]=useState(''),[message,M]=useState(''),[verified,V]=useState(null);

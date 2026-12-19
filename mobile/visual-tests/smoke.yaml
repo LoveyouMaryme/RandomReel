@@ -283,6 +283,12 @@ name: RandomReel visual smoke journey
 - takeScreenshot: character-attribute-detail
 - tapOn:
     id: character-back
+- scrollUntilVisible:
+    element:
+      id: character-treasure
+    direction: DOWN
+- assertVisible: "Your treasures"
+- takeScreenshot: character-treasure
 - tapOn: "Play"
 - scrollUntilVisible:
     element: "Ready to start"
@@ -702,3 +708,30 @@ name: RandomReel visual smoke journey
     visible:
       id: open-review-safety
     timeout: 10000
+
+# The reward wallet is independent from the character level and available at zero.
+- tapOn:
+    id: open-treasure
+- assertVisible:
+    id: treasure-page
+- scrollUntilVisible:
+    element:
+      id: treasure-add-gift
+    direction: DOWN
+- tapOn:
+    id: treasure-add-gift
+- tapOn:
+    id: treasure-gift-name
+- inputText: "Pottery class"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: treasure-save-gift
+    direction: DOWN
+- tapOn:
+    id: treasure-save-gift
+- scrollUntilVisible:
+    element: "Featured treasure"
+    direction: DOWN
+- assertVisible: "Pottery class"
+- takeScreenshot: treasure-wishlist

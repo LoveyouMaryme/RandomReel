@@ -1,3 +1,4 @@
+import {TreasureFeature} from './treasure-page';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {BackHandler,Image,Platform,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
@@ -170,7 +171,7 @@ function AttributeDetail({state,hobby,onJournal,onOpenQuest,disabled}){
   </>;
 }
 
-export default function CharacterPage({state,onInventory,onJournal,onOpenQuest,onEquipTitle,disabled,Info}){
+export default function CharacterPage({state,onInventory,onJournal,onOpenQuest,onEquipTitle,onTreasure,disabled,Info}){
   const [page,setPage]=useState('overview');
   const overview=page==='overview',attribute=CHARACTER_HOBBIES.find(hobby=>hobby.key===page);
   const jobs=useMemo(()=>discoveryGroups(state,'job'),[state]);
@@ -203,6 +204,10 @@ export default function CharacterPage({state,onInventory,onJournal,onOpenQuest,o
           <DiscoveryShortcut kind="job" count={discoveryCount(jobs)} onOpen={()=>setPage('jobs')} disabled={disabled}/>
           <DiscoveryShortcut kind="skill" count={discoveryCount(skills)} onOpen={()=>setPage('skills')} disabled={disabled}/>
         </View>
+      </View>
+      <View style={styles.section}>
+        <Heading title="Your treasures"/>
+        <TreasureFeature state={state} onOpen={onTreasure} disabled={disabled}/>
       </View>
     </>:<>
       <Pressable testID="character-back" accessibilityRole="button" accessibilityLabel="Back to character" onPress={()=>setPage('overview')} style={styles.back}><Ionicons name="arrow-back" color={C.sage} size={23}/><Text style={styles.buttonText}>Character</Text></Pressable>
