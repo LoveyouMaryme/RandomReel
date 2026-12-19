@@ -496,10 +496,9 @@ name: RandomReel visual smoke journey
     element:
       id: roll-quest
     direction: UP
-- tapOn:
+- doubleTapOn:
     id: roll-quest
-    waitToSettleTimeoutMs: 100
-- tapOn: "Slow down spin"
+    delay: 180
 - extendedWaitUntil:
     visible: "Let's do it now!"
     timeout: 25000
