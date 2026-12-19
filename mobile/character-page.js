@@ -1,20 +1,13 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {BackHandler,Image,Platform,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
-import Svg,{Circle,Line,Polygon} from 'react-native-svg';
+import Svg,{Circle,Line,Path,Polygon} from 'react-native-svg';
 import {levelBand} from './progression-core.mjs';
 import {labelIcon} from './taxonomy-labels.mjs';
 import {journalTitle} from './journal-index-core.mjs';
-import {CHARACTER_HOBBIES,discoveryCount,discoveryGroups,missingDiscoveryNames,radarGeometry,recentAttributeAdventures} from './character-core.mjs';
+import {CHARACTER_HOBBIES,discoveryCount,discoveryGroups,equippedJobTitle,jobTitleOptions,radarGeometry,recentAttributeAdventures,strongestAttribute} from './character-core.mjs';
 
 const C={ink:'#383D35',sage:'#465744',soft:'#E8EDDF',line:'#E2DBCE',track:'#EAE2D8',white:'#FFFDF8',muted:'#77796E'};
-const AXIS_LABELS=[
-  {left:'50%',top:'11%'},
-  {left:'85%',top:'37%'},
-  {left:'70%',top:'87%'},
-  {left:'30%',top:'87%'},
-  {left:'15%',top:'37%'},
-];
 
 function Glyph({icon,color,background,size=34}){
   return <View style={[styles.glyph,{backgroundColor:background,width:size,height:size}]}><Ionicons name={icon} color={color} size={Math.round(size*.54)}/></View>;
@@ -27,12 +20,14 @@ function Progress({fraction,large=false,label}){
   </View>;
 }
 
-function Profile({state,onInventory,disabled}){
+function Profile({state,title,hasTitles,onChooseTitle,onInventory,disabled}){
   const xp=state.xp||0,band=levelBand(xp);
   return <View style={styles.profile}>
     <View style={styles.portrait}>{state.profilePhoto?<Image source={{uri:state.profilePhoto}} style={StyleSheet.absoluteFillObject} resizeMode="cover"/>:<Ionicons name="person-outline" size={30} color={C.sage}/>}</View>
     <View style={styles.flex}>
-      <Text style={styles.muted}>Your adventurer</Text>
+      {hasTitles&&<Pressable testID="character-choose-title" accessibilityRole="button" accessibilityLabel={title?'Change job title, '+title.name:'Choose job title'} disabled={disabled} onPress={onChooseTitle} style={styles.titleButton}>
+        <Text style={styles.titleText} numberOfLines={1}>{title?.name||'Choose title'}</Text><Ionicons name="chevron-down" color={C.sage} size={15}/>
+      </Pressable>}
       <Text style={styles.level}>Level {band.level}</Text>
       <View style={styles.between}>
         <Text style={styles.small}>{band.capped?xp+' XP':xp+' / '+band.high+' XP'}</Text>
@@ -51,20 +46,26 @@ const toPoints=points=>points.map(({x,y})=>x+','+y).join(' ');
 function AttributeRadar({attributes}){
   const geometry=radarGeometry(attributes);
   const {center,axes,rings,points,empty}=geometry;
+  const strongest=strongestAttribute(attributes);
   return <View testID="character-radar" style={styles.radar}>
     <View style={styles.radarPlot}>
-      <Svg width="100%" height="100%" viewBox="0 0 340 280" pointerEvents="none" accessible accessibilityLabel={'Relative attribute XP: '+CHARACTER_HOBBIES.map(hobby=>hobby.label+' '+(attributes?.[hobby.key]||0)).join(', ')}>
+      <Svg width="100%" height="100%" viewBox="0 0 340 265" pointerEvents="none" accessible accessibilityLabel={'Relative attribute XP: '+CHARACTER_HOBBIES.map(hobby=>hobby.label+' '+(attributes?.[hobby.key]||0)).join(', ')}>
         {rings.map((ring,i)=><Polygon key={i} points={toPoints(ring)} fill="none" stroke="#DBDED0"/>)}
         {axes.map(({x,y},i)=><Line key={i} x1={center.x} y1={center.y} x2={x} y2={y} stroke="#DBDED0"/>)}
         {!empty&&<><Polygon points={toPoints(points)} fill="#729573" fillOpacity={.27} stroke="#557858" strokeWidth={2.1} strokeLinejoin="round"/>
           {points.map(({x,y},i)=><Circle key={i} cx={x} cy={y} r={3.6} fill="#557858" stroke={C.white} strokeWidth={1.4}/>)}</>}
       </Svg>
-      {CHARACTER_HOBBIES.map((hobby,i)=><View key={hobby.key} testID={'radar-icon-'+hobby.key} style={[styles.axisLabel,AXIS_LABELS[i]]} pointerEvents="none">
-        <Glyph icon={hobby.icon} color={hobby.color} background={hobby.background} size={28}/>
-        <Text style={[styles.axisText,{color:hobby.color}]} numberOfLines={1}>{hobby.label}</Text>
-      </View>)}
+      {CHARACTER_HOBBIES.map((hobby,i)=>{
+        const left=(center.x+(axes[i].x-center.x)*1.35)/340*100+'%';
+        const top=(center.y+(axes[i].y-center.y)*1.35)/265*100+'%';
+        return <View key={hobby.key} testID={'radar-icon-'+hobby.key} style={[styles.axisIcon,{left,top}]} pointerEvents="none">
+          <Glyph icon={hobby.icon} color={hobby.color} background={hobby.background} size={30}/>
+          {strongest===hobby.key&&<View testID={'radar-strongest-'+hobby.key} accessible accessibilityLabel={'Strongest hobby: '+hobby.label} style={styles.crown}>
+            <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M3 6l5 5 4-8 4 8 5-5-3 12H6zM6 21h12" fill="#E5C577" stroke="#987229" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round"/></Svg>
+          </View>}
+        </View>;
+      })}
     </View>
-    <Text style={[styles.small,styles.center]}>Your balance of attribute XP</Text>
   </View>;
 }
 
@@ -131,6 +132,20 @@ function Collection({kind,groups,onJournal,disabled,Info}){
   </>;
 }
 
+function JobTitlePicker({options,title,onSelect,disabled}){
+  return <>
+    <Heading title="Choose your title"/>
+    <View style={styles.list}>
+      {options.map((entry,index)=><Pressable key={entry.id} testID={'character-title-'+entry.id} accessibilityRole="button" accessibilityLabel={'Equip '+entry.name} accessibilityState={{selected:title?.id===entry.id}} disabled={disabled} onPress={()=>onSelect(entry.id)} style={[styles.discoveryRow,index>0&&styles.rowDivider,disabled&&styles.disabled]}>
+        <Glyph icon={labelIcon(entry.name,'job')} color={C.sage} background={C.soft} size={32}/>
+        <Text style={[styles.discoveryName,styles.discoveryText]}>{entry.name}</Text>
+        {title?.id===entry.id&&<Ionicons name="checkmark-circle" size={22} color={C.sage}/>}
+      </Pressable>)}
+    </View>
+    {title&&<Pressable testID="character-clear-title" accessibilityRole="button" disabled={disabled} onPress={()=>onSelect(null)} style={[styles.secondaryButton,disabled&&styles.disabled]}><Text style={styles.buttonText}>Remove title</Text></Pressable>}
+  </>;
+}
+
 function AttributeDetail({state,hobby,onJournal,onOpenQuest,disabled}){
   const xp=state.attributes?.[hobby.key]||0,band=levelBand(xp,'hobby');
   const recent=recentAttributeAdventures(state.history,hobby.key);
@@ -155,11 +170,14 @@ function AttributeDetail({state,hobby,onJournal,onOpenQuest,disabled}){
   </>;
 }
 
-export default function CharacterPage({state,onInventory,onJournal,onOpenQuest,onRestoreNames,disabled,Info}){
+export default function CharacterPage({state,onInventory,onJournal,onOpenQuest,onEquipTitle,disabled,Info}){
   const [page,setPage]=useState('overview');
   const overview=page==='overview',attribute=CHARACTER_HOBBIES.find(hobby=>hobby.key===page);
   const jobs=useMemo(()=>discoveryGroups(state,'job'),[state]);
   const skills=useMemo(()=>discoveryGroups(state,'skill'),[state]);
+  const titleOptions=useMemo(()=>jobTitleOptions(state),[state]);
+  const title=equippedJobTitle(state);
+  async function selectTitle(id){if(await onEquipTitle(id))setPage('overview');}
   const offset=useRef(0);
   useEffect(()=>{
     if(Platform.OS!=='android'||overview)return;
@@ -172,10 +190,11 @@ export default function CharacterPage({state,onInventory,onJournal,onOpenQuest,o
   return <ScrollView key={page} testID={'character-page-'+page} style={styles.root} contentContainerStyle={styles.content}
     contentOffset={overview?{x:0,y:offset.current}:undefined} onScroll={overview?event=>{offset.current=event.nativeEvent.contentOffset.y}:undefined} scrollEventThrottle={16}>
     {overview?<>
-      <Profile state={state} onInventory={onInventory} disabled={disabled}/>
+      <Text accessibilityRole="header" testID="character-heading" style={styles.pageTitle}>Character</Text>
+      <Profile state={state} title={title} hasTitles={titleOptions.length>0} onChooseTitle={()=>setPage('title')} onInventory={onInventory} disabled={disabled}/>
       <View style={styles.section}>
-        <Heading title="Your attributes" Info={Info} infoTopic="Attributes"/>
         <AttributeRadar attributes={state.attributes}/>
+        <Heading title="Your attributes" Info={Info} infoTopic="Attributes"/>
         <AttributeRows attributes={state.attributes} onOpen={setPage} disabled={disabled}/>
       </View>
       <View style={styles.section}>
@@ -184,11 +203,10 @@ export default function CharacterPage({state,onInventory,onJournal,onOpenQuest,o
           <DiscoveryShortcut kind="job" count={discoveryCount(jobs)} onOpen={()=>setPage('jobs')} disabled={disabled}/>
           <DiscoveryShortcut kind="skill" count={discoveryCount(skills)} onOpen={()=>setPage('skills')} disabled={disabled}/>
         </View>
-        {missingDiscoveryNames(state)&&<Pressable accessibilityRole="button" disabled={disabled} onPress={onRestoreNames} style={[styles.secondaryButton,disabled&&styles.disabled]}><Text style={styles.buttonText}>Restore skill and job names</Text></Pressable>}
       </View>
     </>:<>
       <Pressable testID="character-back" accessibilityRole="button" accessibilityLabel="Back to character" onPress={()=>setPage('overview')} style={styles.back}><Ionicons name="arrow-back" color={C.sage} size={23}/><Text style={styles.buttonText}>Character</Text></Pressable>
-      {attribute?<AttributeDetail state={state} hobby={attribute} onJournal={onJournal} onOpenQuest={onOpenQuest} disabled={disabled}/>:<Collection kind={page==='jobs'?'job':'skill'} groups={page==='jobs'?jobs:skills} onJournal={onJournal} disabled={disabled} Info={Info}/>}
+      {page==='title'?<JobTitlePicker options={titleOptions} title={title} onSelect={selectTitle} disabled={disabled}/>:attribute?<AttributeDetail state={state} hobby={attribute} onJournal={onJournal} onOpenQuest={onOpenQuest} disabled={disabled}/>:<Collection kind={page==='jobs'?'job':'skill'} groups={page==='jobs'?jobs:skills} onJournal={onJournal} disabled={disabled} Info={Info}/>}
     </>}
   </ScrollView>;
 }
@@ -196,6 +214,9 @@ export default function CharacterPage({state,onInventory,onJournal,onOpenQuest,o
 const styles=StyleSheet.create({
   root:{flex:1},
   content:{paddingHorizontal:16,paddingTop:10,paddingBottom:24,gap:16},
+  pageTitle:{fontFamily:'serif',fontSize:23,color:'#193D2D'},
+  titleButton:{flexDirection:'row',alignItems:'center',alignSelf:'flex-start',maxWidth:'100%',gap:4,minHeight:28},
+  titleText:{flexShrink:1,fontSize:13,color:C.sage,fontWeight:'600'},
   profile:{flexDirection:'row',alignItems:'center',gap:12},
   portrait:{width:60,height:60,borderRadius:30,backgroundColor:C.soft,borderWidth:1,borderColor:'#D5DECE',overflow:'hidden',alignItems:'center',justifyContent:'center'},
   flex:{flex:1,minWidth:0,gap:5},
@@ -210,11 +231,10 @@ const styles=StyleSheet.create({
   inventoryButton:{width:44,height:44,borderRadius:13,backgroundColor:C.soft,alignItems:'center',justifyContent:'center'},
   heading:{fontFamily:'serif',fontSize:23,fontWeight:'600',color:C.ink},
   section:{gap:9},
-  radar:{alignSelf:'center',width:'100%',maxWidth:420,backgroundColor:C.white,borderColor:C.line,borderWidth:1,borderRadius:16,paddingBottom:10},
-  radarPlot:{width:'100%',aspectRatio:340/280,position:'relative'},
-  axisLabel:{position:'absolute',width:76,marginLeft:-38,marginTop:-22,alignItems:'center',gap:3},
-  axisText:{fontSize:11,fontWeight:'600'},
-  center:{textAlign:'center'},
+  radar:{alignSelf:'center',width:'100%',maxWidth:420,backgroundColor:C.white,borderColor:C.line,borderWidth:1,borderRadius:16},
+  radarPlot:{width:'100%',aspectRatio:340/265,position:'relative'},
+  axisIcon:{position:'absolute',width:30,height:30,marginLeft:-15,marginTop:-15},
+  crown:{position:'absolute',right:-8,top:-8},
   glyph:{borderRadius:10,alignItems:'center',justifyContent:'center',flexShrink:0},
   list:{backgroundColor:C.white,borderWidth:1,borderColor:C.line,borderRadius:16,paddingHorizontal:12,overflow:'hidden'},
   attributeRow:{flexDirection:'row',alignItems:'center',gap:10,minHeight:50,paddingVertical:8},

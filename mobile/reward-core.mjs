@@ -27,6 +27,7 @@ export function xpSegments(from, to, kind = 'character') {
 }
 export function attributeRows(before,after){return Object.entries(after.attributes||{}).filter(([k,v])=>v>(before.attributes?.[k]||0)).map(([k,to])=>({key:k,from:before.attributes?.[k]||0,to}))}
 export function rewardMilestones(before,after,quest){const p=quest?.mission?.progression||{},rows=[];for(const [kind,group,ids] of [['job','jobs',p.job_ids],['skill','mastery',p.skill_ids]]){for(const id of new Set(ids||[])){const prior=before[group]?.[id],next=after[group]?.[id];if(!next||!knownLabel(after,kind,id))continue;const title=labelName(after,kind,id),base={kind,id:String(id),title,icon:labelIcon(title,kind),attribute:p.primary_attribute||null};if(prior===undefined)rows.push({...base,event:'discovery'});else if(kind==='job'&&jobLevel(next)>jobLevel(prior))rows.push({...base,event:'level',level:jobLevel(next)});else if(kind==='skill'&&masteryStage(prior)!=='mastered'&&masteryStage(next)==='mastered')rows.push({...base,event:'mastery'});}}return rows}
+export function recordedExplorationBonus(quest){const value=quest?.reward_breakdown?.exploration;return Number.isFinite(value)&&value>0?value:0}
 export function recoveredRefusal(before){return before.progress===2&&before.balance<before.cap}
 
 // Hobby levels are attribute XP levels, not skill mastery. Compute from the

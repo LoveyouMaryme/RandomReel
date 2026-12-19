@@ -19,7 +19,7 @@ function MenuItem({title,icon,subtitle,onPress,coming=false,disabled=false,testI
  </Pressable>
 }
 function Group({title,children}){return <View style={{gap:8,marginBottom:18}}><Text style={styles.group}>{title}</Text><View style={styles.groupCard}>{children}</View></View>}
-export default function ProfileDrawer({route,onNavigate,onBack,onClose,photo,onPhoto,onRemovePhoto,sync,mode,feedback,vibrate,onFeedback,onVibrate,onImport,onSwitchMode,onDebug,onResetSandbox,gameBusy}){
+export default function ProfileDrawer({route,onNavigate,onBack,onClose,photo,onPhoto,onRemovePhoto,sync,mode,feedback,vibrate,onFeedback,onVibrate,onImport,onRestoreNames,onSwitchMode,onDebug,onResetSandbox,gameBusy}){
  const page=route[route.length-1]||'profile',width=Math.min(useWindowDimensions().width*.90,430);
  const anim=useRef(new Animated.Value(0)).current,closing=useRef(false),reduceMotion=useRef(false),closeTimer=useRef(null);
  useEffect(()=>{
@@ -49,7 +49,7 @@ export default function ProfileDrawer({route,onNavigate,onBack,onClose,photo,onP
  else if(page==='settings')body=<>
   <Group title="Account & connections">{item('Account','person-outline',null,'Manage your personal information',{coming:true})}{item('Instagram & imports','cloud-download-outline','imports',unavailable?'Available in Adventure mode':(sync.connected?'Connected':'Not connected')+' · '+sync.selected.length+' selected collections',{disabled:unavailable,testID:'settings-instagram-imports'})}</Group>
   <Group title="Make it yours">{item('Notifications','notifications-outline',null,undefined,{coming:true})}{item('Sounds & haptics','volume-medium-outline','feedback','Sound and vibration for this session')}{item('Appearance','color-palette-outline',null,undefined,{coming:true})}</Group>
-  <Group title="More">{item('Privacy & data','shield-checkmark-outline',null,undefined,{coming:true})}{item('Subscription','sparkles-outline',null,undefined,{coming:true})}{item('Advanced diagnostics','pulse-outline','diagnostics','Synchronization report',{disabled:unavailable})}{item('Advanced tools','construct-outline','advanced','Local inventory import')}</Group>
+  <Group title="More">{item('Privacy & data','shield-checkmark-outline',null,undefined,{coming:true})}{item('Subscription','sparkles-outline',null,undefined,{coming:true})}{item('Advanced diagnostics','pulse-outline','diagnostics','Synchronization report',{disabled:unavailable})}{item('Advanced tools','construct-outline','advanced','Inventory import and name recovery',{testID:'settings-advanced-tools'})}</Group>
   <Group title="Testing">{item('Sandbox','flask-outline','sandbox',mode==='sandbox'?'Active · Separate test save':'Experiment without affecting your progress',{testID:'settings-sandbox'})}</Group>
  </>;
  else if(page==='imports')body=<>
@@ -75,7 +75,7 @@ export default function ProfileDrawer({route,onNavigate,onBack,onClose,photo,onP
    <MenuItem title="Reset sandbox from adventure" icon="refresh-outline" subtitle="Replaces only the test save" disabled={gameBusy} onPress={onResetSandbox}/>
   </Group>}
  </>;
- else if(page==='advanced')body=<><Text style={styles.small}>Local inventory tools are for recovery and testing. Importing a SQLite database replaces the current {mode} save.</Text><SyncButton title="Import SQLite inventory" secondary disabled={sync.busy} onPress={onImport}/></>;
+ else if(page==='advanced')body=<><Text style={styles.small}>Local inventory tools are for recovery and testing. Importing a SQLite database replaces the current {mode} save.</Text><SyncButton title="Import SQLite inventory" secondary disabled={gameBusy||sync.busy} onPress={onImport}/><Group title="Name recovery"><MenuItem title="Restore skill and job names" icon="refresh-outline" subtitle="Recover names from an inventory database without replacing your progress" testID="settings-restore-names" disabled={gameBusy||sync.busy} onPress={onRestoreNames}/></Group></>;
  return <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={back} supportedOrientations={['portrait','landscape']}>
   <SafeAreaProvider style={{flex:1}}>
   <View style={styles.overlay}>

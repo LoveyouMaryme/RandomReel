@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {discoveryGroups,discoveryCount,missingDiscoveryNames,radarGeometry,recentAttributeAdventures} from './character-core.mjs';
+import {discoveryGroups,discoveryCount,equipJobTitle,equippedJobTitle,jobTitleOptions,radarGeometry,recentAttributeAdventures,strongestAttribute} from './character-core.mjs';
 
 const quest=(primary,jobIds=[],skillIds=[],outcome='success')=>({
   outcome,mission:{identity:{kind:'actionable'},progression:{primary_attribute:primary,job_ids:jobIds,skill_ids:skillIds}},
@@ -75,6 +75,27 @@ test('duplicate imported aliases do not multiply evidence and unlabeled remote I
   ];
   assert.equal(groupsById(discoveryGroups(s,'job'))['1'],'social');
   assert.equal(groupsById(discoveryGroups(s,'job'))['cloud:99'],undefined);
-  assert.equal(missingDiscoveryNames(s),true);
-  assert.equal(missingDiscoveryNames({jobs:{},mastery:{}}),false);
+});
+
+test('only a uniquely strongest positive hobby gets the crown',()=>{
+  assert.equal(strongestAttribute({manual:320,creative:120,social:40}),'manual');
+  assert.equal(strongestAttribute({manual:100,physical:100}),null);
+  assert.equal(strongestAttribute({manual:0,creative:-1,social:NaN}),null);
+  assert.equal(strongestAttribute({manual:1,unknown:999}),'manual');
+});
+
+test('equipped titles are optional and persist by discovered job ID without changing progression',()=>{
+  const s=state(),before=structuredClone(s);
+  assert.equal(equippedJobTitle(s),null);
+  assert.deepEqual(jobTitleOptions(s).map(x=>x.name),['Artist','Baker','Dancer','Legacy job']);
+  equipJobTitle(s,1);
+  const saved=JSON.parse(JSON.stringify(s));
+  assert.equal(equippedJobTitle(saved).name,'Baker');
+  saved.taxonomy.job[1]='Pastry Chef';
+  assert.equal(equippedJobTitle(saved).name,'Pastry Chef');
+  assert.throws(()=>equipJobTitle(s,4),/discovered job/);
+  assert.throws(()=>equipJobTitle(s,999),/discovered job/);
+  assert.equal(equippedJobTitle({...s,jobs:{}}),null);
+  equipJobTitle(s,null);
+  assert.deepEqual(s,before);
 });

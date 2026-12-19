@@ -107,9 +107,27 @@ export function discoveryGroups(state,kind) {
 
 export const discoveryCount=groups=>groups.reduce((total,group)=>total+group.entries.length,0);
 
-export function missingDiscoveryNames(state) {
-  return Object.keys(state.mastery||{}).some(id=>!hasName(state,'skill',id))
-    ||Object.keys(state.jobs||{}).some(id=>!hasName(state,'job',id));
+// A tied or brand-new character has no single strongest hobby.
+export function strongestAttribute(attributes={}) {
+  const maximum=Math.max(0,...HOBBY_KEYS.map(key=>number(attributes?.[key])));
+  const leaders=HOBBY_KEYS.filter(key=>number(attributes?.[key])===maximum);
+  return maximum>0&&leaders.length===1?leaders[0]:null;
+}
+
+// Job titles are cosmetic selections from genuinely discovered, named jobs.
+export function jobTitleOptions(state) {
+  return discoveredEntries(state,'job').sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+}
+
+export function equippedJobTitle(state) {
+  return jobTitleOptions(state).find(entry=>entry.id===String(state.equippedJobId))||null;
+}
+
+export function equipJobTitle(state,id) {
+  if(id===null){delete state.equippedJobId;return;}
+  const entry=jobTitleOptions(state).find(option=>option.id===String(id));
+  if(!entry)throw Error('Choose a discovered job');
+  state.equippedJobId=entry.id;
 }
 
 export function recentAttributeAdventures(history,key,limit=3) {

@@ -35,6 +35,20 @@ name: RandomReel visual smoke journey
 - assertVisible:
     id: settings-instagram-imports
 - takeScreenshot: profile-settings
+- scrollUntilVisible:
+    element:
+      id: settings-advanced-tools
+    direction: DOWN
+- tapOn:
+    id: settings-advanced-tools
+- assertVisible:
+    id: settings-restore-names
+- tapOn:
+    id: profile-back
+- scrollUntilVisible:
+    element:
+      id: settings-instagram-imports
+    direction: UP
 - tapOn:
     id: settings-instagram-imports
 - assertVisible:
@@ -157,9 +171,19 @@ name: RandomReel visual smoke journey
     direction: UP
 - tapOn: "Back to journal"
 - tapOn: "Character"
-- assertVisible: "Your adventurer"
+- assertVisible:
+    id: character-heading
 - assertNotVisible: "Change profile picture"
 - assertNotVisible: "Enter sandbox"
+- assertNotVisible: "Your adventurer"
+- assertNotVisible: "Your balance of attribute XP"
+- tapOn:
+    id: character-choose-title
+- tapOn:
+    id: character-title-2
+- extendedWaitUntil:
+    visible: "Change job title, Artist"
+    timeout: 10000
 - takeScreenshot: character
 - tapOn:
     id: open-profile-menu
@@ -167,7 +191,8 @@ name: RandomReel visual smoke journey
     id: profile-settings
 - tapOn:
     id: profile-close
-- assertVisible: "Your adventurer"
+- assertVisible:
+    id: character-heading
 # Character redesign: the web has five matching icon axes and the discoveries
 # are separate hobby-grouped views, with no XP or attempt counts on their rows.
 - assertVisible:
@@ -180,6 +205,11 @@ name: RandomReel visual smoke journey
     id: radar-icon-intellectual
 - assertVisible:
     id: radar-icon-manual
+- assertVisible:
+    id: radar-strongest-manual
+- assertNotVisible:
+    id: radar-strongest-creative
+- assertVisible: "Your attributes"
 - scrollUntilVisible:
     element:
       id: character-open-jobs
@@ -462,6 +492,7 @@ name: RandomReel visual smoke journey
 
 # Regression: the reported Sandbox state has 2/3 active slots and 1 refusal.
 - tapOn: "Character"
+- assertVisible: "Change job title, Artist"
 - assertNotVisible: "Enter sandbox"
 - tapOn:
     id: open-profile-menu
