@@ -3,16 +3,99 @@ name: RandomReel visual smoke journey
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Active quests"
+    visible:
+      id: roll-quest
     timeout: 30000
 - assertVisible: "SideBloom"
 - assertVisible: "Your everyday adventure"
 - assertVisible:
     id: roll-quest
+- assertVisible:
+    id: diamond-wallet
+- assertVisible:
+    id: open-treasure
+- assertNotVisible: "Mute sound"
+- assertNotVisible: "Enable sound"
 - takeScreenshot: play
+# Profile is globally available; settings are anchored below locked future features.
+- tapOn:
+    id: open-profile-menu
+- assertVisible:
+    id: profile-settings
+- assertVisible:
+    id: profile-friends-locked
+- takeScreenshot: profile-drawer
+- tapOn:
+    id: profile-edit-photo
+- assertVisible: "Take a photo"
+- assertVisible: "Choose from gallery"
+- takeScreenshot: profile-photo-settings
+- tapOn:
+    id: profile-back
+- extendedWaitUntil:
+    visible:
+      id: profile-settings
+    timeout: 10000
+- assertNotVisible: "Choose from gallery"
+- tapOn:
+    id: profile-settings
+- assertVisible:
+    id: settings-instagram-imports
+- takeScreenshot: profile-settings
+- assertNotVisible:
+    id: collection-sync-now
+- scrollUntilVisible:
+    element:
+      id: settings-advanced-tools
+    direction: DOWN
+- tapOn:
+    id: settings-advanced-tools
+- assertVisible:
+    id: settings-restore-names
+- assertVisible:
+    id: settings-reset-progress
+- tapOn:
+    id: profile-back
+- scrollUntilVisible:
+    element:
+      id: settings-instagram-imports
+    direction: UP
+- tapOn:
+    id: settings-instagram-imports
+- assertVisible:
+    id: settings-sync-now
+- scrollUntilVisible:
+    element:
+      id: settings-lists-to-sync
+    direction: DOWN
+- assertNotVisible:
+    id: private-beta-token
+- takeScreenshot: instagram-settings
+- tapOn: "Beta access"
+- assertVisible:
+    id: private-beta-token
+- tapOn:
+    id: profile-back
+- extendedWaitUntil:
+    visible:
+      id: settings-lists-to-sync
+    timeout: 10000
+- assertNotVisible:
+    id: private-beta-token
+- tapOn:
+    id: profile-close
+- extendedWaitUntil:
+    visible: "Your everyday adventure"
+    timeout: 10000
 - tapOn: "Journal"
 - assertVisible: "Journal"
 - assertVisible: "100 XP earned"
+- assertVisible:
+    id: diamond-wallet
+- assertVisible:
+    id: open-treasure
+- assertNotVisible: "Mute sound"
+- assertNotVisible: "Enable sound"
 - takeScreenshot: journal-list
 - assertNotVisible:
     id: journal-hobby-manual
@@ -107,10 +190,126 @@ name: RandomReel visual smoke journey
 - scrollUntilVisible:
     element: "Back to journal"
     direction: UP
-- tapOn: "Back to journal"
+- tapOn:
+    id: journal-entry-actions
+- tapOn: "Hide from journal"
+- assertVisible: "100 XP earned"
+- scrollUntilVisible:
+    element: "No matching memories"
+    direction: DOWN
+- tapOn:
+    id: journal-filter-toggle
+- tapOn:
+    id: journal-hidden-filter
+- scrollUntilVisible:
+    element: "Open Paint a watercolor"
+    direction: DOWN
+- tapOn: "Open Paint a watercolor"
+- tapOn:
+    id: journal-entry-actions
+- tapOn: "Restore to journal"
+- scrollUntilVisible:
+    element: "Open Paint a watercolor"
+    direction: DOWN
 - tapOn: "Character"
-- assertVisible: "Your adventurer"
+- assertVisible:
+    id: character-heading
+- assertNotVisible: "Change profile picture"
+- assertNotVisible: "Enter sandbox"
+- assertNotVisible: "Your adventurer"
+- assertNotVisible: "Your balance of attribute XP"
+- tapOn:
+    id: character-choose-title
+- tapOn:
+    id: character-title-2
+- extendedWaitUntil:
+    visible: "Change job title, Artist"
+    timeout: 10000
+- assertVisible:
+    id: diamond-wallet
+- assertVisible:
+    id: open-treasure
+- assertNotVisible: "Mute sound"
+- assertNotVisible: "Enable sound"
 - takeScreenshot: character
+- tapOn:
+    id: open-profile-menu
+- assertVisible:
+    id: profile-settings
+- tapOn:
+    id: profile-close
+- assertVisible:
+    id: character-heading
+# Character redesign: the web has five matching icon axes and the discoveries
+# are separate hobby-grouped views, with no XP or attempt counts on their rows.
+- assertVisible:
+    id: radar-icon-social
+- assertVisible:
+    id: radar-icon-physical
+- assertVisible:
+    id: radar-icon-creative
+- assertVisible:
+    id: radar-icon-intellectual
+- assertVisible:
+    id: radar-icon-manual
+- assertVisible:
+    id: radar-strongest-manual
+- assertNotVisible:
+    id: radar-strongest-creative
+- scrollUntilVisible:
+    element: "Your attributes"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: character-open-jobs
+    direction: DOWN
+- tapOn:
+    id: character-open-jobs
+- extendedWaitUntil:
+    visible:
+      id: character-job-2
+    timeout: 10000
+- assertVisible: "Artist, Level 2"
+- assertVisible:
+    id: character-job-group-creative
+- assertNotVisible: ".* XP"
+- takeScreenshot: character-jobs
+- tapOn:
+    id: character-back
+- scrollUntilVisible:
+    element:
+      id: character-open-skills
+    direction: DOWN
+- tapOn:
+    id: character-open-skills
+- extendedWaitUntil:
+    visible:
+      id: character-skill-22
+    timeout: 10000
+- assertVisible: "Watercolor painting"
+- assertVisible:
+    id: character-skill-group-creative
+- assertNotVisible: ".* attempts"
+- takeScreenshot: character-skills
+- tapOn:
+    id: character-back
+- scrollUntilVisible:
+    element:
+      id: character-attribute-creative
+    direction: UP
+- tapOn:
+    id: character-attribute-creative
+- assertVisible: "Recent adventures"
+- assertVisible: "View journal contributions"
+- takeScreenshot: character-attribute-detail
+- tapOn:
+    id: character-back
+- scrollUntilVisible:
+    element:
+      id: character-treasure
+    direction: DOWN
+- assertVisible: "Your treasures"
+- takeScreenshot: character-treasure
 - tapOn: "Play"
 - scrollUntilVisible:
     element: "Ready to start"
@@ -212,6 +411,10 @@ name: RandomReel visual smoke journey
 - tapOn:
     id: assessment-independence-independent
 - takeScreenshot: assessment-selected
+- scrollUntilVisible:
+    element:
+      id: assessment-back
+    direction: DOWN
 - tapOn:
     id: assessment-back
 - extendedWaitUntil:
@@ -226,6 +429,16 @@ name: RandomReel visual smoke journey
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: assessment-active-minutes
+    direction: DOWN
+- assertVisible:
+    id: assessment-active-minutes
+- scrollUntilVisible:
+    element:
+      id: assessment-continue
+    direction: DOWN
 - tapOn:
     id: assessment-continue
 - waitForAnimationToEnd:
@@ -253,7 +466,7 @@ name: RandomReel visual smoke journey
 - assertVisible:
     id: 'reward-refusal-wallet-(before|restoring|restored)'
 - extendedWaitUntil:
-    visible: "120 / 500 XP"
+    visible: "102 / 500 XP"
     timeout: 15000
 - extendedWaitUntil:
     visible:
@@ -263,6 +476,8 @@ name: RandomReel visual smoke journey
 # The approved shimmer intentionally loops until the card closes.
 # Wait for the completed fill state, not for all motion to cease.
 - takeScreenshot: reward-summary
+- assertNotVisible:
+    id: reward-xp-breakdown
 - extendedWaitUntil:
     visible:
       id: reward-continue
@@ -276,7 +491,7 @@ name: RandomReel visual smoke journey
     timeout: 15000
 - assertVisible: "HOBBY LEVEL UP"
 - assertVisible: "Manual"
-- assertVisible: "Level 3"
+- assertVisible: "Level 4"
 - assertNotVisible:
     id: reward-notification
 - waitForAnimationToEnd:
@@ -289,6 +504,17 @@ name: RandomReel visual smoke journey
     visible: "Back to journal"
     timeout: 15000
 - tapOn: "Back to journal"
+- scrollUntilVisible:
+    element:
+      id: 'journal-xp-.*'
+    direction: DOWN
+- tapOn:
+    id: 'journal-xp-.*'
+- scrollUntilVisible:
+    element:
+      id: "journal-xp-breakdown-.*"
+    direction: DOWN
+- takeScreenshot: journal-xp-breakdown
 - tapOn: "Play"
 - extendedWaitUntil:
     visible: "Active quests"
@@ -297,8 +523,9 @@ name: RandomReel visual smoke journey
     element:
       id: roll-quest
     direction: UP
-- tapOn:
+- doubleTapOn:
     id: roll-quest
+    delay: 180
 - extendedWaitUntil:
     visible: "Let's do it now!"
     timeout: 25000
@@ -315,16 +542,28 @@ name: RandomReel visual smoke journey
     visible: "Active quests"
     timeout: 10000
 
-- assertVisible:
+- assertNotVisible:
     id: roulette-winning-card
 - takeScreenshot: roulette-landing
 
 # Regression: the reported Sandbox state has 2/3 active slots and 1 refusal.
 - tapOn: "Character"
+- assertVisible: "Change job title, Artist"
+- assertNotVisible: "Enter sandbox"
+- tapOn:
+    id: open-profile-menu
+- tapOn:
+    id: profile-settings
 - scrollUntilVisible:
-    element: "Enter sandbox"
-    direction: UP
-- tapOn: "Enter sandbox"
+    element:
+      id: settings-sandbox
+    direction: DOWN
+- tapOn:
+    id: settings-sandbox
+- assertVisible: "Adventure mode is active"
+- takeScreenshot: sandbox-settings
+- tapOn:
+    id: sandbox-switch-mode
 - extendedWaitUntil:
     visible: "SANDBOX · TEST SAVE"
     timeout: 15000
@@ -393,3 +632,260 @@ name: RandomReel visual smoke journey
     visible: "Active quests"
     timeout: 10000
 - assertNotVisible: "Abandon quest?"
+
+
+# Optional inventory feedback stays on dedicated, low-effort review pages.
+- tapOn: "Character"
+- tapOn:
+    id: open-inventory
+- extendedWaitUntil:
+    visible:
+      id: open-review-safety
+    timeout: 10000
+- tapOn:
+    id: open-review-safety
+- assertVisible: "Help us double-check"
+- assertVisible: "Try a paper collage"
+- takeScreenshot: inventory-safety-review
+- scrollUntilVisible:
+    element:
+      id: safety-suitable
+    direction: DOWN
+- tapOn:
+    id: safety-suitable
+- extendedWaitUntil:
+    visible:
+      id: review-done
+    timeout: 10000
+- tapOn:
+    id: review-done
+- extendedWaitUntil:
+    visible:
+      id: open-review-adventure
+    timeout: 10000
+- tapOn:
+    id: open-review-adventure
+- assertVisible: "Turn inspiration into action"
+- takeScreenshot: inventory-adventure-review
+- scrollUntilVisible:
+    element:
+      id: adventure-idea
+    direction: DOWN
+- tapOn:
+    id: adventure-idea
+- inputText: "Paint a studio wall"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: adventure-skills
+    direction: DOWN
+- tapOn:
+    id: adventure-skills
+- inputText: "Color mixing"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: adventure-idea-save
+    direction: DOWN
+- tapOn:
+    id: adventure-idea-save
+- extendedWaitUntil:
+    visible:
+      id: review-done
+    timeout: 10000
+- tapOn:
+    id: review-done
+- extendedWaitUntil:
+    visible:
+      id: open-review-safety
+    timeout: 10000
+
+# Reset is tested only on the synthetic Sandbox; inventory remains intact.
+- tapOn:
+    id: open-profile-menu
+- tapOn:
+    id: profile-settings
+- scrollUntilVisible:
+    element:
+      id: settings-advanced-tools
+    direction: DOWN
+- tapOn:
+    id: settings-advanced-tools
+- tapOn:
+    id: settings-reset-progress
+- assertVisible: "Reset your progress?"
+- tapOn: "Cancel"
+- tapOn:
+    id: settings-reset-progress
+- tapOn: "Reset progress"
+- extendedWaitUntil:
+    visible: "SANDBOX · TEST SAVE"
+    timeout: 15000
+- tapOn: "Character"
+- assertVisible: "Level 1"
+- tapOn:
+    id: open-inventory
+- extendedWaitUntil:
+    visible:
+      id: open-review-safety
+    timeout: 10000
+
+# The reward wallet is independent from the character level and available at zero.
+- tapOn:
+    id: open-treasure
+- assertVisible:
+    id: treasure-page
+- scrollUntilVisible:
+    element:
+      id: treasure-add-gift
+    direction: DOWN
+- tapOn:
+    id: treasure-add-gift
+- tapOn:
+    id: treasure-gift-name
+- inputText: "Pottery class"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: treasure-save-gift
+    direction: DOWN
+- tapOn:
+    id: treasure-save-gift
+- scrollUntilVisible:
+    element: "Featured treasure"
+    direction: DOWN
+- assertVisible: "Pottery class"
+- takeScreenshot: treasure-wishlist
+
+# Self-initiated adventures use the same completion/assessment pipeline.
+- tapOn: "Play"
+- scrollUntilVisible:
+    element:
+      id: choose-own-adventure
+    direction: DOWN
+- tapOn:
+    id: choose-own-adventure
+- tapOn:
+    id: initiative-custom
+- tapOn:
+    id: initiative-title
+- inputText: "Make a paper flower"
+- tapOn:
+    id: initiative-objective
+- inputText: "Fold a flower from paper"
+- hideKeyboard
+- tapOn:
+    id: initiative-hobby-manual
+- scrollUntilVisible:
+    element:
+      id: initiative-difficulty-1
+    direction: DOWN
+- tapOn:
+    id: initiative-difficulty-1
+- scrollUntilVisible:
+    element:
+      id: initiative-minutes
+    direction: DOWN
+- tapOn:
+    id: initiative-minutes
+- inputText: "5"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: initiative-safety
+    direction: DOWN
+- tapOn:
+    id: initiative-safety
+- tapOn:
+    id: initiative-start
+- assertVisible: "Make a paper flower"
+- assertVisible: "Your objective"
+- scrollUntilVisible:
+    element: "Confirm reflection"
+    direction: DOWN
+- tapOn: "Confirm reflection"
+- scrollUntilVisible:
+    element: "Quest complete"
+    direction: DOWN
+- tapOn: "Quest complete"
+- tapOn:
+    id: assessment-outcome-success
+- extendedWaitUntil:
+    visible: "Independence"
+    timeout: 10000
+- tapOn:
+    id: assessment-difficulty-1
+- tapOn:
+    id: assessment-independence-assisted
+- scrollUntilVisible:
+    element:
+      id: assessment-continue
+    direction: DOWN
+- tapOn:
+    id: assessment-continue
+- extendedWaitUntil:
+    visible: "How did your adventure go?"
+    timeout: 10000
+- tapOn:
+    id: quest-writing
+- inputText: "I made my first flower"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Confirm reflection"
+    direction: DOWN
+- tapOn: "Confirm reflection"
+- extendedWaitUntil:
+    visible:
+      id: reward-summary
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: reward-continue
+    timeout: 20000
+- tapOn:
+    id: reward-continue
+    retryTapIfNoChange: true
+# A first 50-XP paper flower also raises Manual to Level 2.
+- extendedWaitUntil:
+    visible:
+      id: reward-hobby-celebration
+    timeout: 15000
+- assertVisible: "Manual"
+- assertVisible: "Level 2"
+- tapOn:
+    id: reward-continue
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: reward-initiative-milestone
+    timeout: 15000
+- assertVisible: "First Steps"
+- takeScreenshot: initiative-first-steps
+- tapOn:
+    id: reward-continue
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Back to journal"
+    timeout: 15000
+- tapOn: "Character"
+- tapOn:
+    id: open-inventory
+- extendedWaitUntil:
+    visible:
+      id: inventory-initiative
+    timeout: 10000
+- assertVisible: "First Steps"
+- assertVisible: "1 adventure"
+- assertVisible: "Taking Root · 1/5"
+- takeScreenshot: inventory-initiative
+- tapOn: "Play"
+- scrollUntilVisible:
+    element:
+      id: choose-own-adventure
+    direction: DOWN
+- tapOn:
+    id: choose-own-adventure
+- tapOn:
+    id: initiative-reel-0
+- assertVisible: "Optional reflection"
+- assertVisible: "Play reel on Instagram"

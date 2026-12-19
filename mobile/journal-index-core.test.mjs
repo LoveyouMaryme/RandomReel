@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {coverCandidates,journalSections,journalMilestones,entryMilestones} from './journal-index-core.mjs';
+import {coverCandidates,journalSections,journalMilestones,entryMilestones,setJournalHidden} from './journal-index-core.mjs';
 import {appendMemories,removeMemory} from './memory-core.mjs';
 const photo=(id)=>({id,kind:'photo',uri:'file:///'+id+'.jpg'});
 test('cover order: manual, first memory photo, thumbnail fallback; deleting chosen photo falls back',()=>{
@@ -30,7 +30,7 @@ test('contribution filter remains independent of hobby and search',()=>{
  assert.deepEqual(journalSections(rows,{contribution:{group:'jobs',key:7},hobby:'manual'}),[]);
 });
 test('only actual recorded milestones appear, including future player/hobby crossings',()=>{
- const events=journalMilestones({xp:90,attributes:{creative:99}},{xp:110,attributes:{creative:110}});
+ const events=journalMilestones({xp:90,attributes:{creative:39}},{xp:110,attributes:{creative:50}});
  assert.deepEqual(events.map(m=>[m.kind,m.level]),[['player',2],['hobby',2]]);
  const q={journal_milestones:events,discoveries:[{kind:'skill',attribute:'manual',event:'discovery',title:'Kneading'}]};
  assert.equal(entryMilestones(q).length,3);assert.equal(entryMilestones(q,'creative').length,1);
@@ -59,3 +59,17 @@ test('feed previews are limited to three memories, preserve chosen memory cover 
 });
 
 test('separate chosen cover keeps two memory previews and correct remaining count',()=>{const q={cover_uri:'file:///cover.jpg',memory_timeline:[photo('one'),photo('two'),photo('three')]};const p=memoryPreview(q);assert.equal(p.items.length,3);assert.equal(p.items[0].customCover,true);assert.equal(p.overflow,1);assert.equal(p.count,3)});
+
+test('hidden adventures are reversible and retain all earned XP, milestones and memories',()=>{
+ const row=q(1,'Paint','creative','2026-01-10',{outcome:'success',xp:120,gains:{attributes:{creative:120}},memories:[{value:'A little memory'}],discoveries:[{kind:'job',event:'discovery',title:'Artist'}]});
+ const before=structuredClone(row);
+ setJournalHidden(row,true);
+ assert.deepEqual(journalSections([row]),[]);
+ assert.equal(journalSections([row],{hidden:true})[0].entries[0].q.xp,120);
+ assert.equal(journalSections([row],{hidden:true,hobby:'manual'}).length,0);
+ assert.deepEqual(row,{...before,journalHidden:true});
+ setJournalHidden(row,false);
+ assert.deepEqual(row,before);
+ assert.equal(journalSections([row]).length,1);
+ assert.deepEqual(journalSections([row],{hidden:true}),[]);
+});
